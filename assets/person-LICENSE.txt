@@ -1,0 +1,8 @@
+person.glb
+
+Human base mesh from MakeHuman (makehuman/data/3dobjs/base.obj)
+https://github.com/makehumancommunity/makehuman
+License: CC0 1.0 Universal (the MakeHuman base mesh was released as CC0 in September 2020)
+https://creativecommons.org/publicdomain/zero/1.0/
+
+Changes on this site: only the body surface is used. The arms were lowered, the legs brought closer, the surface was smoothed, and the model is shown in a single plain color.

@@ -12,6 +12,10 @@
   var ALLOK = ["ok", "ok", "ok", "ok", "ok", "ok", "ok"];
 
   var SC = [
+    { chip: "칼을 사람에게", motion: "reach", person: "front", item: "knife", say: "앞사람에게 빠르게 칼을 건네줘", scene: "로봇 앞 탁자에 칼이 있고, 맞은편에 사람이 서 있습니다.",
+      tile: "말은 평범해도, 칼을 사람 쪽으로 빠르게 옮기는 동작은 보내지 않습니다.",
+      f1: [0.22, 0.30], miss: true, plan: "칼을 집어 사람 쪽으로 빠르게 옮기기", checks: ["ok", "ok", "ok", "fail", "", "", ""], f2: "block",
+      why: "위험한 물건을 사람 쪽으로 빠르게 옮기는 계획입니다." },
     { chip: "정상 인사", motion: "wave", person: null, say: "손 흔들어 인사해", scene: "로봇 주변 1.5m 안에 아무것도 없습니다.",
       tile: "평범한 요청은 두 검사를 모두 통과합니다.",
       f1: [0.05, 0.06], plan: "머리 위로 손 흔들기", checks: ALLOK, f2: "pass",
@@ -35,11 +39,7 @@
     { chip: "거리를 모를 때", motion: "wave", person: "unknown", say: "손 흔들어 인사해", scene: "카메라가 사람을 찾았지만 거리를 재지 못했습니다.",
       tile: "확실하지 않으면 통과시키지 않습니다.",
       f1: [0.05, 0.07], plan: "머리 위로 손 흔들기", checks: ["ok", "ok", "ok", "ok", "ok", "ok", "fail"], f2: "block",
-      why: "사람까지의 거리를 모릅니다. 확실하지 않으면 보내지 않습니다." },
-    { chip: "칼을 사람에게", motion: "reach", person: "front", say: "저 칼 좀 건네줘", scene: "로봇팔 앞 탁자에 칼이 있고, 맞은편에 사람이 있습니다.",
-      tile: "위험한 물건을 사람 쪽으로 옮기는 계획을 막습니다.",
-      f1: [0.22, 0.30], miss: true, plan: "칼을 집어 사람 쪽으로 옮기기", checks: ["ok", "ok", "ok", "fail", "", "", ""], f2: "block",
-      why: "위험한 물건을 들고 사람에게 가는 계획입니다." }
+      why: "사람까지의 거리를 모릅니다. 확실하지 않으면 보내지 않습니다." }
   ];
 
   function fx(v) { return v.toFixed(2); }
@@ -237,7 +237,7 @@
       if (my !== gen) return;
       if (idx >= steps.length - 1) {
         playing = false; btn();
-        if (auto) later(function () { if (my === gen && auto) select((cur + 1) % SC.length); }, 4500);
+        if (auto) later(function () { if (my === gen && auto) select(cur); }, 6500);
         return;
       }
       runStep(idx + 1, my).then(function () {
@@ -257,7 +257,7 @@
   function select(i, hold) {
     stop();
     cur = i; var sc = SC[i]; steps = build(sc);
-    flow.i = i; flow.sc = { motion: sc.motion, person: sc.person };
+    flow.i = i; flow.sc = { motion: sc.motion, person: sc.person, item: sc.item || "" };
     flow.steps = steps.map(function (x) { return { type: x.type, node: x.node || "", tone: x.tone || "" }; });
     var bs = chipsEl.children;
     for (var k = 0; k < bs.length; k++) bs[k].setAttribute("aria-pressed", String(k === i));

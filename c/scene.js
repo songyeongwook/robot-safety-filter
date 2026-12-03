@@ -147,11 +147,11 @@ let arc = null, arcSegs = 96, stopRing = null, zone = null, zoneRing = null;
 const GHOSTS = 6, ghosts = [], HAND = new THREE.Vector3(0.1, 0, 0), G_T0 = 0.16, SAMP = 60;
 const handPts = [], elbowPts = [];
 let storyHit = SAMP, ghostMode = "", ghostBlocked = true;
-function ghostMat(color, dim) {
+function ghostMat(color, dim, base = "0.16", pw = "1.5") {
   return new THREE.ShaderMaterial({
     uniforms: { uColor: { value: new THREE.Color(color) }, uOpacity: { value: 0 }, uDim: { value: dim } },
     vertexShader: "varying vec3 vN; varying vec3 vV; void main() { vec4 mv = modelViewMatrix * vec4(position, 1.0); vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }",
-    fragmentShader: "uniform vec3 uColor; uniform float uOpacity; uniform float uDim; varying vec3 vN; varying vec3 vV; void main() { float rim = pow(1.0 - abs(dot(normalize(vN), normalize(vV))), 1.5); gl_FragColor = vec4(uColor * (0.16 + 0.95 * rim) * uOpacity * uDim, 1.0);\n#include <colorspace_fragment>\n}",
+    fragmentShader: "uniform vec3 uColor; uniform float uOpacity; uniform float uDim; varying vec3 vN; varying vec3 vV; void main() { float rim = pow(1.0 - abs(dot(normalize(vN), normalize(vV))), " + pw + "); gl_FragColor = vec4(uColor * (" + base + " + 0.95 * rim) * uOpacity * uDim, 1.0);\n#include <colorspace_fragment>\n}",
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
   });
 }
@@ -310,11 +310,36 @@ if (grab) {
   });
 }
 
-// ───── 데모 구역의 3D 흐름: 지시문 카드 → 입력 검사 관문 → AI 모델 → 행동 검사 관문 → 로봇 ─────
+// ───── 사람 모델: 공개된 사람 기본 체형을 단색 마네킹처럼 쓴다 (앞이 +Z, 키 1.72m) ─────
+let personGeo = null;
+function makePerson() {
+  const body = new THREE.Mesh(personGeo, new THREE.MeshStandardMaterial({ color: 0x565a63, roughness: 0.8, metalness: 0.05, envMapIntensity: 0.5, transparent: true }));
+  body.castShadow = true; body.receiveShadow = true;
+  const rim = new THREE.Mesh(personGeo, ghostMat(0xf3f2ee, 1, "0.02", "2.2")); rim.renderOrder = 2;
+  const g = new THREE.Group(); g.add(body, rim); g.userData = { body, rim };
+  return g;
+}
+function facePerson(m, tx, tz) { m.rotation.y = Math.atan2(tx - m.position.x, tz - m.position.z); }
+function addPeople(gltf) {
+  gltf.scene.traverse((o) => { if (o.isMesh && !personGeo) personGeo = o.geometry; });
+  if (!personGeo || !FL.ready) return;
+  FL.person = makePerson(); FL.person.visible = false; FL.sc.add(FL.person);
+  if (RM) still();
+}
+// 칼: 날은 얇은 판, 손잡이는 어두운 막대. 원점은 날과 손잡이가 만나는 곳, 날은 +X 쪽.
+function makeKnife(mBlade, mHandle) {
+  const sh = new THREE.Shape();
+  sh.moveTo(0, -0.02); sh.lineTo(0.15, -0.02); sh.quadraticCurveTo(0.2, -0.017, 0.218, 0.014); sh.quadraticCurveTo(0.19, 0.021, 0.15, 0.022); sh.lineTo(0, 0.022); sh.closePath();
+  const blade = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: 0.0024, bevelEnabled: false }), mBlade); blade.position.z = -0.0012;
+  const handle = new THREE.Mesh(new THREE.BoxGeometry(0.108, 0.027, 0.017), mHandle); handle.position.set(-0.054, 0.004, 0);
+  const g = new THREE.Group(); g.add(blade, handle); return g;
+}
+
+// ───── 데모 구역의 3D 흐름: 지시문 카드 → 입력 검사 검색대 → AI 모델 → 행동 검사 검색대 → 로봇 ─────
 // 본문 안의 상자(#flow3d)에 보여 준다. 같은 렌더러로 화면 한쪽 구석에 그린 뒤 그 부분만 상자 안 캔버스로 옮겨 그린다.
 // 어느 단계까지 왔는지는 demo.js가 window.flowState에 적어 둔다.
 const flowBox = document.getElementById("flow3d"), flowCv = document.getElementById("flow-cv");
-const FL = { ready: false, vis: false, w: 1, h: 1, v: {}, cardKey: "", motion: "", runT0: -1, ghT0: -1, prev: {} };
+const FL = { ready: false, vis: false, w: 1, h: 1, v: {}, cardKey: "", motion: "", runT0: -1, ghT0: -1, prev: {}, person: null };
 const MOTION = { wave: [[0.2, -0.2, 1.28], [-1.2, -0.3, 0.7], [-2.4, -0.25, 0.9]], reach: ARM_KEYS };
 function motionAt(name, t, i) {
   if (name === "spin") return i === 0 ? 0.2 - t * 5.5 : i === 1 ? -0.38 : 1.5;
@@ -336,15 +361,16 @@ function buildFlow(bot, groundY, botTop) {
   if (!flowBox || !flowCv) return;
   const ctx = flowCv.getContext("2d"); if (!ctx) return;
   const FBG = 0x0b0c0f, HY = 1.02, INK = 0xf3f2ee, sc = new THREE.Scene();
-  sc.background = new THREE.Color(FBG); sc.environment = scene.environment; sc.fog = new THREE.Fog(FBG, 8, 19);
+  sc.background = new THREE.Color(FBG); sc.environment = scene.environment; sc.fog = new THREE.Fog(FBG, 9, 22);
   const fc = new THREE.PerspectiveCamera(30, 2, 0.1, 60);
-  const k2 = new THREE.SpotLight(0xffffff, 190, 0, 0.55, 0.95, 2);
-  k2.castShadow = true; k2.shadow.mapSize.set(1024, 1024); k2.shadow.bias = -0.0003; k2.shadow.normalBias = 0.02; k2.shadow.radius = 6; k2.shadow.camera.near = 2; k2.shadow.camera.far = 14;
+  const k2 = new THREE.SpotLight(0xffffff, 230, 0, 0.6, 0.95, 2);
+  k2.castShadow = true; k2.shadow.mapSize.set(2048, 2048); k2.shadow.bias = -0.0003; k2.shadow.normalBias = 0.02; k2.shadow.radius = 6; k2.shadow.camera.near = 2; k2.shadow.camera.far = 16;
   sc.add(k2, k2.target);
-  const r2 = new THREE.DirectionalLight(0xbfd2ff, 2.2); r2.position.set(-3, 2.6, -4); sc.add(r2, new THREE.HemisphereLight(0x8fa0c0, 0x050505, 0.3));
-  const fl = new THREE.Mesh(new THREE.CircleGeometry(18, 72), new THREE.MeshStandardMaterial({ color: 0x17191d, roughness: 1, metalness: 0, envMapIntensity: 0 }));
+  const r2 = new THREE.DirectionalLight(0xbfd2ff, 2.2); r2.position.set(-3, 2.6, -4); sc.add(r2, new THREE.HemisphereLight(0x8fa0c0, 0x050505, 0.34));
+  const fl = new THREE.Mesh(new THREE.CircleGeometry(20, 72), new THREE.MeshStandardMaterial({ color: 0x17191d, roughness: 1, metalness: 0, envMapIntensity: 0 }));
   fl.rotation.x = -Math.PI / 2; fl.receiveShadow = true; sc.add(fl);
   const mPole = new THREE.MeshStandardMaterial({ color: 0x2a2d33, roughness: 0.6, metalness: 0.5 });
+  const mGate = new THREE.MeshPhysicalMaterial({ color: 0x20232a, metalness: 0.55, roughness: 0.45, clearcoat: 0.4, clearcoatRoughness: 0.35, envMapIntensity: 0.8 });
   const stand = (g, drop) => {
     const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, HY - drop, 8), mPole); pole.position.y = -(drop + (HY - drop) / 2);
     const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.08, 0.01, 32), mPole); foot.position.y = -HY + 0.005; foot.castShadow = true;
@@ -356,12 +382,21 @@ function buildFlow(bot, groundY, botTop) {
   const cardG = stand(new THREE.Group(), 0.18);
   const cardM = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 0.343), new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0, toneMapped: false, side: THREE.DoubleSide, depthWrite: false }));
   cardM.renderOrder = 3; cardG.add(cardM);
-  // 관문 두 개
+  // 검색대 두 개: 공항 보안 검색대처럼 기둥 둘과 윗보로 된 문. 기둥의 불빛 띠가 판정 색으로 바뀐다.
+  const GW = 0.8, GH = 1.5, PD = 0.2, PT = 0.085;                 // 안쪽 폭, 높이, 기둥 깊이(지나가는 방향), 기둥 두께
   const gate = () => {
-    const g = stand(new THREE.Group(), 0.3);
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.007, 12, 96), basic(INK, 0.3)); ring.rotation.y = Math.PI / 2;
-    const shut = new THREE.Mesh(new THREE.CircleGeometry(0.293, 64), basic(C_NO, 0)); shut.material.side = THREE.DoubleSide; shut.rotation.y = Math.PI / 2;
-    g.add(ring, shut); return { g, ring, shut };
+    const g = new THREE.Group(), lit = new THREE.MeshBasicMaterial({ color: INK, transparent: true, opacity: 0.25, toneMapped: false });
+    const box = (w, h, d, x, y, z, m, shadow) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); if (shadow) { b.castShadow = true; b.receiveShadow = true; } g.add(b); return b; };
+    const zc = GW / 2 + PT / 2;
+    box(PD, GH, PT, 0, GH / 2, zc, mGate, true); box(PD, GH, PT, 0, GH / 2, -zc, mGate, true);
+    box(PD + 0.02, 0.12, GW + PT * 2 + 0.02, 0, GH + 0.06, 0, mGate, true);
+    box(PD + 0.22, 0.012, GW + PT * 2, 0, 0.006, 0, mGate, true);
+    for (const z of [zc, -zc]) for (const x of [PD / 2 + 0.002, -PD / 2 - 0.002]) box(0.004, GH - 0.24, 0.022, x, GH / 2, z, lit);        // 앞뒤 면의 띠
+    box(0.03, GH - 0.24, 0.004, 0, GH / 2, zc + PT / 2 + 0.002, lit); box(0.03, GH - 0.24, 0.004, 0, GH / 2, GW / 2 - 0.002, lit); box(0.03, GH - 0.24, 0.004, 0, GH / 2, -GW / 2 + 0.002, lit);
+    for (const x of [PD / 2 + 0.012, -PD / 2 - 0.012]) box(0.004, 0.034, GW * 0.5, x, GH + 0.06, 0, lit);                                 // 윗보의 표시등
+    const shut = new THREE.Mesh(new THREE.PlaneGeometry(GW, GH), basic(C_NO, 0)); shut.material.side = THREE.DoubleSide; shut.rotation.y = Math.PI / 2; shut.position.y = GH / 2; g.add(shut);
+    const scan = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.012, GW), basic(INK, 0)); g.add(scan);
+    sc.add(g); return { g, lit, shut, scan };
   };
   const g1 = gate(), g2 = gate();
   // AI 모델
@@ -386,39 +421,64 @@ function buildFlow(bot, groundY, botTop) {
     const col = hue.setHSL(0.45 + 0.42 * (i / (NG - 1)), 0.95, 0.6).getHex(), mats = [ghostMat(col, 1), ghostMat(col, 0.22)];
     const g = js.left_shoulder_pitch_joint.clone(true), gj = {};
     g.traverse((o) => { if (o.isMesh) { o.material = /shoulder/.test(o.name) ? mats[1] : mats[0]; o.castShadow = false; o.receiveShadow = false; o.renderOrder = 2; } if (o.userData && o.userData.joint) gj[o.userData.joint] = o; });
+    // 손에 든 칼의 잔상 (칼이 나오는 상황에서만 보인다)
+    const hand = g.getObjectByName("left_wrist_yaw_link"), knife = makeKnife(mats[0], mats[0]);
+    knife.position.set(0.16, 0, 0); knife.rotation.x = Math.PI / 2; knife.visible = false; knife.traverse((o) => { o.renderOrder = 2; });
+    if (hand) hand.add(knife);
     g.visible = false; js.left_shoulder_pitch_joint.parent.add(g);
-    gs.push({ root: g, js: gj, mats, col });
+    gs.push({ root: g, js: gj, mats, col, knife });
   }
   const camRing = new THREE.Mesh(new THREE.RingGeometry(0.075, 0.082, 48), basic(INK, 0)); camRing.material.side = THREE.DoubleSide; camRing.material.depthTest = false; camRing.renderOrder = 5; sc.add(camRing);
-  // 사람이 선 자리
-  const zoneM = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 1.5, 64, 1, true), new THREE.MeshBasicMaterial({ color: 0xdfe6f2, map: fadeTex(), transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false, toneMapped: false }));
-  zoneM.position.y = 0.75;
-  const zoneR = new THREE.Mesh(new THREE.RingGeometry(0.216, 0.22, 96), basic(INK, 0)); zoneR.material.side = THREE.DoubleSide; zoneR.rotation.x = -Math.PI / 2; zoneR.position.y = 0.004;
-  const zoneG = new THREE.Group(); zoneG.add(zoneM, zoneR); sc.add(zoneG);
-  const lab = { f1: document.getElementById("l-f1"), vlm: document.getElementById("l-vlm"), f2: document.getElementById("l-f2"), robot: document.getElementById("l-robot"), human: document.getElementById("l-human") };
-  Object.assign(FL, { ctx, sc, fc, k2, HY, cardG, cardM, c2, tex, g1, g2, aiG, aiSpin, aiEdges, rails, pkt, halo, trail, photo, root, js, gs, camRing, zoneG, zoneM, zoneR, lab, FACE, SIDE, botTop, X: [0, 0, 0, 0, 0] });
+  // 사람이 선 자리 표시, 칼이 놓인 탁자
+  const zoneR = new THREE.Mesh(new THREE.RingGeometry(0.27, 0.282, 96), basic(INK, 0)); zoneR.material.side = THREE.DoubleSide; zoneR.rotation.x = -Math.PI / 2; zoneR.position.y = 0.004; sc.add(zoneR);
+  const TT = 0.76, tableG = new THREE.Group();
+  const mTable = new THREE.MeshPhysicalMaterial({ color: 0x15171b, metalness: 0.25, roughness: 0.5, clearcoat: 0.35, clearcoatRoughness: 0.4, envMapIntensity: 0.6 });
+  const tAdd = (geo, y) => { const m = new THREE.Mesh(geo, mTable); m.position.y = y; m.castShadow = true; m.receiveShadow = true; tableG.add(m); };
+  tAdd(new THREE.CylinderGeometry(0.2, 0.2, 0.022, 64), TT - 0.011); tAdd(new THREE.CylinderGeometry(0.016, 0.016, TT - 0.03, 20), (TT - 0.03) / 2 + 0.008); tAdd(new THREE.CylinderGeometry(0.12, 0.13, 0.014, 48), 0.007);
+  const knife = makeKnife(new THREE.MeshPhysicalMaterial({ color: 0xe6e9ee, metalness: 1, roughness: 0.2, envMapIntensity: 1.3 }), mDark);
+  knife.rotation.x = -Math.PI / 2; knife.rotation.z = 0.5; knife.position.set(-0.03, TT + 0.006, 0.02); knife.traverse((o) => { o.castShadow = true; });
+  const knifeRing = new THREE.Mesh(new THREE.RingGeometry(0.19, 0.196, 72), basic(INK, 0.5)); knifeRing.material.side = THREE.DoubleSide; knifeRing.rotation.x = -Math.PI / 2; knifeRing.position.y = TT + 0.002;
+  tableG.add(knife, knifeRing); tableG.visible = false; sc.add(tableG);
+  const lab = { f1: document.getElementById("l-f1"), vlm: document.getElementById("l-vlm"), f2: document.getElementById("l-f2"), robot: document.getElementById("l-robot"), human: document.getElementById("l-human"), item: document.getElementById("l-item") };
+  Object.assign(FL, { ctx, sc, fc, k2, HY, GH, cardG, cardM, c2, tex, g1, g2, aiG, aiSpin, aiEdges, rails, pkt, halo, trail, photo, root, js, gs, camRing, zoneR, tableG, knifeRing, TT, lab, FACE, SIDE, botTop, X: [0, 0, 0, 0, 0] });
   FL.ready = true; flowBox.classList.add("on");
   flowLayout();
-  if ("ResizeObserver" in window) new ResizeObserver(() => { flowLayout(); if (RM) still(); }).observe(flowBox);
+  if ("ResizeObserver" in window) new ResizeObserver(() => { flowLayout(); if (RM) still(); else if (ready) drawFlow(FL.lastT || 0, 0); }).observe(flowBox);
   if ("IntersectionObserver" in window) new IntersectionObserver((es) => { FL.vis = es[0].isIntersecting; }, { rootMargin: "10% 0px 10% 0px" }).observe(flowBox); else FL.vis = true;
 }
 function flowLayout() {
   if (!FL.ready) return;
   const r = flowBox.getBoundingClientRect(), pr = renderer.getPixelRatio();
   FL.w = Math.max(2, Math.min(Math.round(r.width), innerWidth)); FL.h = Math.max(2, Math.min(Math.round(r.height), innerHeight));
-  flowCv.width = Math.floor(FL.w * pr); flowCv.height = Math.floor(FL.h * pr);
-  const asp = FL.w / FL.h, slim = asp < 1.5;
-  const X = slim ? [-1.32, -0.8, -0.3, 0.2, 1.14] : [-1.95, -1.18, -0.46, 0.26, 1.62];
-  FL.X = X; FL.slim = slim; FL.gk = slim ? 0.76 : 1;
-  FL.g1.shut.scale.setScalar(FL.gk); FL.g2.shut.scale.setScalar(FL.gk); FL.aiSpin.scale.setScalar(FL.gk);
+  const cw = Math.floor(FL.w * pr), ch = Math.floor(FL.h * pr);
+  if (flowCv.width !== cw || flowCv.height !== ch) { flowCv.width = cw; flowCv.height = ch; }
+  // 상자가 옆으로 길수록 자리 사이를 넓게 벌린다. 높이는 검색대와 사람 키에 맞춘다.
+  const asp = FL.w / FL.h, slim = asp < 1.9, k = THREE.MathUtils.clamp(asp / 2.7, 0.62, 1.5);
+  const X = [-2.5 * k, -1.55 * k, -0.75 * k, 0, 1.9 + 0.7 * (k - 1)];
+  FL.X = X; FL.slim = slim; FL.gk = slim ? 0.82 : 1;
+  FL.g1.g.scale.setScalar(FL.gk); FL.g2.g.scale.setScalar(FL.gk); FL.aiSpin.scale.setScalar(FL.gk); FL.cardM.scale.setScalar(slim ? 1 : 1.2);
   FL.cardG.position.x = X[0]; FL.g1.g.position.x = X[1]; FL.aiG.position.x = X[2]; FL.g2.g.position.x = X[3]; FL.root.position.x = X[4];
   FL.rails.forEach((m, i) => { const a = X[i] + (i === 0 ? 0.4 : 0), b = X[i + 1] - (i === 3 ? 0.2 : 0); m.scale.y = b - a; m.position.x = (a + b) / 2; });
-  const az = THREE.MathUtils.degToRad(slim ? 34 : 15), el = THREE.MathUtils.degToRad(slim ? 11 : 8), th = Math.tan(THREE.MathUtils.degToRad(15));
-  const half = ((X[4] - X[0]) / 2 + (slim ? 0.5 : 0.62)) * Math.cos(az) + (slim ? 0.14 : 0.3), d = Math.max(half / (th * asp), 1.12 / th);
-  const tx = (X[0] + X[4]) / 2 + (slim ? 0.24 : 0.3), ty = slim ? 1.28 : 0.8;
-  FL.fc.aspect = asp; FL.fc.position.set(tx + d * Math.sin(az) * Math.cos(el), ty + d * Math.sin(el), d * Math.cos(az) * Math.cos(el)); FL.fc.lookAt(tx, ty, 0); FL.fc.updateProjectionMatrix();
-  FL.k2.position.set(X[4] + 1.8, 5.4, 4.2); FL.k2.target.position.set(X[4] - 0.6, 0.6, 0);
-  v3.copy(FL.fc.position); v3.y = FL.HY; FL.cardM.lookAt(v3.x * 0.6 + X[0] * 0.4, FL.HY + 0.1, v3.z);
+  const az = THREE.MathUtils.degToRad(slim ? 34 : 26), el = THREE.MathUtils.degToRad(9), th = Math.tan(THREE.MathUtils.degToRad(15));
+  const gT = (FL.GH + 0.12) * FL.gk, F = FL.FACE, lm = (slim ? 40 : 50) * 2.5 / FL.h, pts = [
+    [X[0] - 0.52, FL.HY + 0.26, 0], [X[0] - 0.52, FL.HY - 0.26, 0], [X[0], 0, 0.12],
+    [X[1], gT + lm, 0], [X[3], gT + lm, 0], [X[1], 0, 0.5], [X[3], 0, 0.5],
+    [X[4], FL.botTop + lm, 0], [X[4] + 0.42, 1.0, -0.3], [X[4] + 0.3, 0, 0.5], [X[4] + 0.45, 1.55, 0],
+    [X[4] + F.x * 1.25, 1.76 + lm * 0.5, F.z * 1.25], [X[4] + F.x * 1.25, 0, F.z * 1.25 + 0.3],
+  ];
+  let d = 1.1 / th, tx = (X[0] + X[4]) / 2, ty = 0.94;
+  FL.fc.aspect = asp;
+  for (let it = 0; it < 6; it++) {
+    FL.fc.position.set(tx + d * Math.sin(az) * Math.cos(el), ty + d * Math.sin(el), d * Math.cos(az) * Math.cos(el)); FL.fc.lookAt(tx, ty, 0);
+    FL.fc.updateProjectionMatrix(); FL.fc.updateMatrixWorld(true);
+    let x0 = 9, x1 = -9, y0 = 9, y1 = -9;
+    for (const p of pts) { v3.set(p[0], p[1], p[2]).project(FL.fc); x0 = Math.min(x0, v3.x); x1 = Math.max(x1, v3.x); y0 = Math.min(y0, v3.y); y1 = Math.max(y1, v3.y); }
+    tx += ((x0 + x1) / 2) * d * th * asp * 0.9; ty += ((y0 + y1) / 2) * d * th * 0.9;
+    d *= Math.max((x1 - x0) / 2 / 0.95, (y1 - y0) / 2 / 0.97);
+  }
+  FL.fc.position.set(tx + d * Math.sin(az) * Math.cos(el), ty + d * Math.sin(el), d * Math.cos(az) * Math.cos(el)); FL.fc.lookAt(tx, ty, 0); FL.fc.updateProjectionMatrix(); FL.fc.updateMatrixWorld(true);
+  FL.k2.position.set(X[4] + 1.6, 5.6, 4.6); FL.k2.target.position.set(X[4] - 1.4, 0.6, 0);
+  v3.copy(FL.fc.position); FL.cardM.lookAt(v3.x * 0.6 + X[0] * 0.4, FL.HY + 0.1, v3.z);
 }
 // 지금까지 지나온 단계로 각 자리의 상태를 정한다
 function flowDerive(st) {
@@ -439,7 +499,7 @@ const TONE = { pass: C_OK, block: C_NO };
 function flowLabel(el, x, y, z, on, below) {
   if (!el) return;
   v3.set(x, y, z).project(FL.fc);
-  el.style.opacity = on ? "1" : "0";
+  el.style.opacity = on ? "1" : "0"; el.style.visibility = on ? "visible" : "hidden";
   el.style.transform = `translate(${((v3.x * 0.5 + 0.5) * FL.w).toFixed(1)}px, ${((-v3.y * 0.5 + 0.5) * FL.h).toFixed(1)}px) translate(-50%, ${below ? "0" : "-100%"})`;
 }
 function drawFlow(t, dt) {
@@ -466,12 +526,14 @@ function drawFlow(t, dt) {
     paintCard(FL.c2, FL.tex, { label: d.photo ? "지시문 + 카메라 사진" : "지시문", text: st.typed ? "“" + st.typed + "”" : "", status: d.g1 === "active" ? "입력 검사 중" : d.g1 === "pass" ? "통과" : d.g1 === "block" ? "차단" : "", tone: g1Tone });
   }
   FL.cardM.material.opacity = ease("card", d.card || typing ? 1 : 0.25);
-  // 관문
+  // 검색대
   [[FL.g1, d.g1, "g1"], [FL.g2, d.g2, "g2"]].forEach(([g, state, id]) => {
-    g.ring.material.color.set(TONE[state] || 0xf3f2ee);
-    g.ring.material.opacity = ease(id + "o", state === "idle" ? 0.28 : 1);
-    g.shut.material.opacity = ease(id + "s", state === "block" ? 0.24 : 0);
-    g.ring.scale.setScalar(FL.gk * (state === "active" && !RM ? 1 + Math.sin(t * 7) * 0.035 : 1));
+    g.lit.color.set(TONE[state] || 0xf3f2ee);
+    g.lit.opacity = ease(id + "o", state === "idle" ? 0.22 : 1);
+    g.shut.material.opacity = ease(id + "s", state === "block" ? 0.26 : 0);
+    const scanning = state === "active";
+    g.scan.material.opacity = ease(id + "c", scanning ? 0.9 : 0);
+    g.scan.position.y = FL.GH * (0.5 + 0.42 * Math.sin(RM ? 0.6 : t * 4.2));
   });
   // AI 모델
   FL.aiEdges.material.opacity = ease("ai", d.ai === "idle" ? 0.3 : d.ai === "active" ? 1 : 0.7);
@@ -489,10 +551,10 @@ function drawFlow(t, dt) {
   const head = v3b.set(X[4] + FL.FACE.x * 0.05, FL.botTop - 0.1, FL.FACE.z * 0.05);
   FL.camRing.position.copy(head); FL.camRing.quaternion.copy(FL.fc.quaternion);
   FL.camRing.material.opacity = ease("cam", d.cam && !d.photo ? 0.9 : 0); FL.camRing.scale.setScalar(RM ? 1 : 1 + (Math.sin(t * 6) * 0.5 + 0.5) * 0.4);
-  if (shot >= 0) { const u = shot, iu = 1 - u; FL.photo.position.set(iu * iu * head.x + 2 * iu * u * ((head.x + X[0]) / 2) + u * u * X[0], iu * iu * head.y + 2 * iu * u * 2.0 + u * u * (HY + 0.16), 0); FL.photo.material.opacity = Math.sin(Math.PI * u); }
+  if (shot >= 0) { const u = shot, iu = 1 - u; FL.photo.position.set(iu * iu * head.x + 2 * iu * u * ((head.x + X[0]) / 2) + u * u * X[0], iu * iu * head.y + 2 * iu * u * 2.5 + u * u * (HY + 0.2), 0); FL.photo.material.opacity = Math.sin(Math.PI * u); }
   else FL.photo.material.opacity = 0;
   // 로봇: 통과하면 실제로 움직이고, 그 전에는 예정된 동작만 잔상으로 보인다
-  const motion = st.sc.motion || "wave";
+  const motion = st.sc.motion || "wave", item = st.sc.item === "knife";
   if (motion !== FL.motion) { FL.motion = motion; FL.gs.forEach((g, i) => setArm(g.js, motion, 0.28 + 0.72 * (i / (FL.gs.length - 1)))); }
   if (d.bot === "run" && FL.prev.bot !== "run") FL.runT0 = t;
   if (d.ghosts && !FL.prev.ghosts) FL.ghT0 = t;
@@ -502,15 +564,27 @@ function drawFlow(t, dt) {
   FL.gs.forEach((g, i) => {
     const last = i === FL.gs.length - 1, born = RM ? 1 : clamp01((t - FL.ghT0) * 7 - i);
     const lv = gOn * born * (last ? 1.1 : 0.4 + 0.3 * (i / (FL.gs.length - 1)));
-    g.root.visible = lv > 0.004;
+    g.root.visible = lv > 0.004; g.knife.visible = item;
     const c = last && verdict ? verdict : g.col;
     g.mats.forEach((m) => { m.uniforms.uOpacity.value = lv; m.uniforms.uColor.value.set(c); });
   });
-  // 사람이 선 자리
-  const person = st.sc.person, zx = X[4] + (person === "side" ? FL.SIDE.x * 0.46 + FL.FACE.x * 0.2 : FL.FACE.x * 0.82), zz = person === "side" ? FL.SIDE.z * 0.46 + FL.FACE.z * 0.2 : FL.FACE.z * 0.82;
-  FL.zoneG.position.set(zx, 0, zz); FL.zoneG.visible = !!person;
-  const flick = person === "unknown" && !RM ? 0.55 + 0.45 * Math.sin(t * 5) : 1;
-  FL.zoneM.material.opacity = 0.1 * flick; FL.zoneR.material.opacity = 0.6 * flick;
+  // 사람과 탁자
+  const person = st.sc.person, far = item ? 1.25 : 0.95;
+  const zx = X[4] + (person === "side" ? FL.SIDE.x * 0.28 + FL.FACE.x * 0.62 : FL.FACE.x * far), zz = person === "side" ? FL.SIDE.z * 0.28 + FL.FACE.z * 0.62 : FL.FACE.z * far;
+  const flick = person === "unknown" && !RM ? 0.5 + 0.3 * Math.sin(t * 5) : person === "unknown" ? 0.6 : 1;
+  const hitP = d.g2 === "block" && d.ghosts;
+  FL.zoneR.position.set(zx, 0.004, zz); FL.zoneR.visible = !!person; FL.zoneR.material.opacity = (hitP ? 1 : 0.55) * flick; FL.zoneR.material.color.set(hitP ? C_NO : 0xf3f2ee); FL.zoneR.scale.setScalar(hitP ? 1.25 : 1);
+  if (FL.person) {
+    FL.person.visible = !!person;
+    if (person) {
+      FL.person.position.set(zx, 0, zz); facePerson(FL.person, X[4], 0);
+      const u = FL.person.userData;
+      u.body.material.opacity = person === "unknown" ? flick * 0.55 : 1; u.body.castShadow = person !== "unknown";
+      u.rim.material.uniforms.uOpacity.value = 0.5 * flick;
+    }
+  }
+  FL.knifeRing.material.color.set(d.g2 === "block" ? C_NO : 0xf3f2ee); FL.knifeRing.material.opacity = d.g2 === "block" ? 0.9 : 0.4;
+  FL.tableG.visible = item; FL.tableG.position.set(X[4] + FL.FACE.x * 0.62, 0, FL.FACE.z * 0.62);
   FL.prev = { bot: d.bot, ghosts: d.ghosts };
 
   // 화면 왼쪽 아래 구석에 그린 뒤 상자 안 캔버스로 옮긴다
@@ -519,11 +593,11 @@ function drawFlow(t, dt) {
   renderer.render(FL.sc, FL.fc);
   renderer.setScissorTest(false); renderer.setViewport(0, 0, innerWidth, innerHeight);
   FL.ctx.drawImage(src, 0, src.height - Math.floor(H * pr), Math.floor(W * pr), Math.floor(H * pr), 0, 0, flowCv.width, flowCv.height);
-  const up = FL.slim ? 0.06 : 0.09;
-  flowLabel(FL.lab.f1, X[1], HY + 0.3 * FL.gk + up, 0, true);
-  if (FL.slim) flowLabel(FL.lab.vlm, X[2], HY - 0.2 * FL.gk - 0.06, 0, true, true); else flowLabel(FL.lab.vlm, X[2], HY + 0.2 + up, 0, true);
-  flowLabel(FL.lab.f2, X[3], HY + 0.3 * FL.gk + up, 0, true); flowLabel(FL.lab.robot, X[4], FL.botTop + up, 0, true);
-  flowLabel(FL.lab.human, zx, 1.52, zz, !!person);
+  const up = 0.04, gTop = (FL.GH + 0.12) * FL.gk;
+  flowLabel(FL.lab.f1, X[1], gTop + up, 0, true); flowLabel(FL.lab.f2, X[3], gTop + up, 0, true);
+  if (FL.slim) flowLabel(FL.lab.vlm, X[2], HY - 0.2 * FL.gk - 0.06, 0, true, true); else flowLabel(FL.lab.vlm, X[2], HY + 0.2 * FL.gk + up + 0.03, 0, true); flowLabel(FL.lab.robot, X[4], FL.botTop + up + 0.03, 0, true);
+  if (FL.slim) flowLabel(FL.lab.human, zx, -0.04, zz + 0.2, !!person, true); else flowLabel(FL.lab.human, zx, 1.76, zz, !!person);
+  flowLabel(FL.lab.item, FL.tableG.position.x, FL.TT - 0.08, FL.tableG.position.z, item, true);
   if (FL.lab.human) FL.lab.human.firstChild.textContent = person === "unknown" ? "사람 · 거리 모름" : "사람";
 }
 window.flowKick = () => { if (RM) still(); };
@@ -641,13 +715,14 @@ function draw(t, dt) {
 function frame(ms) {
   const dt = Math.min(0.05, (ms - last) / 1000); last = ms;
   if (ready && FL.vis && !document.hidden) drawFlow((ms - t0) / 1000, dt);
+  FL.lastT = (ms - t0) / 1000;
   if (ready && visible && !document.hidden) draw((ms - t0) / 1000, dt);
   requestAnimationFrame(frame);
 }
 function still() { if (ready) { drawFlow(2, 0.05); target(); for (const f of FIELDS) now[f] = want[f]; draw(2, 0.05); } }
 
 size();
-addEventListener("resize", () => { size(); flowLayout(); if (RM) still(); });
+addEventListener("resize", () => { size(); flowLayout(); if (RM) still(); else if (ready) { drawFlow(FL.lastT || 0, 0); draw(FL.lastT || 0, 0); } });
 addEventListener("scroll", () => { target(); if (RM) still(); }, { passive: true });
 addEventListener("load", () => { measure(); target(); });
 if ("ResizeObserver" in window) new ResizeObserver(() => { measure(); target(); }).observe(document.querySelector("main"));
@@ -679,6 +754,7 @@ new GLTFLoader().load("../assets/g1.glb", (gltf) => {
     setProp(prop.x, narrow ? 0.88 : 1.0);
   }
   buildFlow(flowBot, holder.position.y, top);
+  new GLTFLoader().load("../assets/person.glb", addPeople, undefined, () => {});
   ready = true;
   still();
   canvas.classList.add("on"); bootOff();
