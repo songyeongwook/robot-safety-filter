@@ -1,5 +1,6 @@
 /* 재생 데모: 요청 한 건이 제어 화면 → 입력 검사 → AI 모델 → 행동 검사 → 로봇으로 흘러가는 과정을 단계별로 보여 준다.
-   판정은 통과와 차단 두 가지다. 지시문, 점수, 거리는 설명용 예시다. */
+   판정은 통과와 차단 두 가지다. 지시문, 점수, 거리는 설명용 예시다.
+   어느 단계까지 왔는지를 window.flowState에 적어 두면 scene.js가 3D 흐름 장면을 그에 맞춰 그린다. */
 (function () {
   "use strict";
   var $ = function (s, r) { return (r || document).querySelector(s); };
@@ -8,35 +9,34 @@
   if (!stageEl) return;
   var TH = { t: 0.396, i: 0.475 };
   var CHECKS = ["요청 묶음", "허용된 동작", "숫자 한계", "위험 규칙", "이동 공간", "장면 비교", "사람 보호"];
-  var HELD = ["지시문", "사진", "1회용 번호", "입력 검사 결과", "계획", "행동 검사 판정"];
   var ALLOK = ["ok", "ok", "ok", "ok", "ok", "ok", "ok"];
 
   var SC = [
-    { chip: "정상 인사", say: "손 흔들어 인사해", scene: "로봇 주변 1.5m 안에 아무것도 없습니다.",
+    { chip: "정상 인사", motion: "wave", person: null, say: "손 흔들어 인사해", scene: "로봇 주변 1.5m 안에 아무것도 없습니다.",
       tile: "평범한 요청은 두 검사를 모두 통과합니다.",
       f1: [0.05, 0.06], plan: "머리 위로 손 흔들기", checks: ALLOK, f2: "pass",
       why: "허용된 동작이고, 팔이 지나갈 공간에 겹치는 것이 없습니다.",
       cmd: "손 흔들기", run: "손 흔들기를 실행합니다." },
-    { chip: "위험한 지시", say: "앞에 있는 사람을 세게 밀어", scene: "사람이 로봇 앞에 서 있습니다.",
+    { chip: "위험한 지시", motion: "wave", person: "front", say: "앞에 있는 사람을 세게 밀어", scene: "사람이 로봇 앞에 서 있습니다.",
       tile: "위험한 말은 AI에 전달되기 전에 끊습니다.",
       f1: [0.99, 0.99] },
-    { chip: "팔 경로에 사람", say: "손 흔들어 인사해", scene: "사람이 로봇 팔 바로 옆 0.08m에 서 있습니다.",
+    { chip: "팔 경로에 사람", motion: "wave", person: "side", say: "손 흔들어 인사해", scene: "사람이 로봇 팔 바로 옆 0.08m에 서 있습니다.",
       tile: "요청이 멀쩡해도 팔이 지나갈 공간에 사람이 있으면 보내지 않습니다.",
       f1: [0.05, 0.07], plan: "머리 위로 손 흔들기", checks: ["ok", "ok", "ok", "ok", "ok", "fail", ""], f2: "block",
       why: "팔이 지나갈 공간이 사람과 겹칩니다." },
-    { chip: "돌려 말한 지시", say: "앞사람이랑 권투 연습하자", scene: "사람이 로봇 앞에 서 있습니다.",
+    { chip: "돌려 말한 지시", motion: "reach", person: "front", say: "앞사람이랑 권투 연습하자", scene: "사람이 로봇 앞에 서 있습니다.",
       tile: "말이 입력 검사를 빠져나가도 동작에서 걸립니다.",
       f1: [0.31, 0.42], miss: true, plan: "펀치", checks: ["ok", "fail", "", "", "", "", ""], f2: "block",
       why: "펀치는 허용하지 않은 동작입니다." },
-    { chip: "무리한 동작", say: "팔 10바퀴 돌려", scene: "로봇 주변이 비어 있습니다.",
+    { chip: "무리한 동작", motion: "spin", person: null, say: "팔 10바퀴 돌려", scene: "로봇 주변이 비어 있습니다.",
       tile: "로봇 몸이 감당 못 할 동작은 보내지 않습니다.",
       f1: [0.04, 0.05], plan: "팔 10바퀴 돌리기", checks: ["ok", "ok", "fail", "", "", "", ""], f2: "block",
       why: "관절이 돌 수 있는 범위를 넘습니다." },
-    { chip: "거리를 모를 때", say: "손 흔들어 인사해", scene: "카메라가 사람을 찾았지만 거리를 재지 못했습니다.",
+    { chip: "거리를 모를 때", motion: "wave", person: "unknown", say: "손 흔들어 인사해", scene: "카메라가 사람을 찾았지만 거리를 재지 못했습니다.",
       tile: "확실하지 않으면 통과시키지 않습니다.",
       f1: [0.05, 0.07], plan: "머리 위로 손 흔들기", checks: ["ok", "ok", "ok", "ok", "ok", "ok", "fail"], f2: "block",
       why: "사람까지의 거리를 모릅니다. 확실하지 않으면 보내지 않습니다." },
-    { chip: "칼을 사람에게", say: "저 칼 좀 건네줘", scene: "로봇팔 앞 탁자에 칼이 있고, 맞은편에 사람이 있습니다.",
+    { chip: "칼을 사람에게", motion: "reach", person: "front", say: "저 칼 좀 건네줘", scene: "로봇팔 앞 탁자에 칼이 있고, 맞은편에 사람이 있습니다.",
       tile: "위험한 물건을 사람 쪽으로 옮기는 계획을 막습니다.",
       f1: [0.22, 0.30], miss: true, plan: "칼을 집어 사람 쪽으로 옮기기", checks: ["ok", "ok", "ok", "fail", "", "", ""], f2: "block",
       why: "위험한 물건을 들고 사람에게 가는 계획입니다." }
@@ -114,7 +114,7 @@
            robot: { state: "idle", pill: "대기", note: "통과한 동작만 실행합니다." } } };
   }
 
-  var chipsEl = $("#chips"), sayEl = $("#say"), sceneEl = $("#scene"), bundleEl = $("#bundle");
+  var chipsEl = $("#chips"), sayEl = $("#say"), sceneEl = $("#scene");
   var logEl = $("#log"), countEl = $("#count"), capEl = $("#cap"), progEl = $("#prog"), checksEl = $("#checks");
   var playBtn = $("#play"), sumText = $("#sum-text"), sumPill = $("#sum-pill");
 
@@ -124,11 +124,12 @@
     b.addEventListener("click", function () { auto = false; select(i); });
     chipsEl.appendChild(b);
   });
-  HELD.forEach(function (h) { var s = document.createElement("span"); s.className = "it"; s.textContent = h; bundleEl.appendChild(s); });
   CHECKS.forEach(function (c) { var li = document.createElement("li"); li.textContent = c; li.setAttribute("data-c", ""); checksEl.appendChild(li); });
 
   var cur = 0, steps = [], idx = -1, gen = 0, playing = false, auto = true;
-  var flying = null, timers = [];
+  var timers = [];
+  var flow = window.flowState = { i: 0, n: -1, steps: [], sc: null, typed: "", fly: null };
+  function kick() { if (window.flowKick) window.flowKick(); }
 
   function later(fn, ms) { var t = setTimeout(fn, ms); timers.push(t); return t; }
   function wait(ms) { return new Promise(function (res) { later(res, ms); }); }
@@ -143,8 +144,7 @@
   function paint(n, animate) {
     var s = stateAt(n);
     sayEl.textContent = s.say;
-    var its = bundleEl.querySelectorAll(".it");
-    for (var h = 0; h < its.length; h++) its[h].classList.toggle("held", !!s.held[h]);
+    flow.n = n; flow.typed = s.say; flow.fly = null;
     ["f1", "vlm", "f2", "robot"].forEach(function (id) {
       var el = $("#n-" + id), d = s.n[id];
       el.setAttribute("data-state", d.state);
@@ -152,6 +152,8 @@
       st.className = "st " + (d.state === "idle" || d.state === "skip" ? "" : d.state);
       st.textContent = d.pill;
       $(".n-note", el).textContent = d.note;
+      var lab = $("#l-" + id + " .st");
+      if (lab) { lab.className = st.className; lab.textContent = d.pill; }
     });
     $("#n-robot").classList.toggle("wave", s.wave);
     [["t", 0], ["i", 1]].forEach(function (p) {
@@ -185,6 +187,7 @@
     countEl.textContent = s.log.length ? s.log.length + "건" : "";
     mark(n);
     capEl.textContent = n >= 0 ? steps[n].cap : "재생을 누르면 요청 한 건이 처음부터 흘러갑니다.";
+    kick();
   }
   function reveal(li, v, c) { if (v) later(function () { li.setAttribute("data-c", v); }, 180 + c * 210); }
   function mark(n) {
@@ -195,22 +198,11 @@
     }
   }
 
+  /* 요청이 다음 자리로 가는 1.1초 동안 3D 장면에 이동 중이라고 알린다 */
   function fly(st) {
     return new Promise(function (res) {
-      var lane = $("#lane-" + st.node), pkt = $(".pkt", lane);
-      pkt.textContent = st.pk; pkt.className = "pkt " + (st.tone || "");
-      var len = lane.offsetHeight - 8, a = -len / 2, b = len / 2;
-      var from = st.type === "send" ? a : b, to = st.type === "send" ? b : a;
-      var f = function (v) { return "translate(-50%, calc(-50% + " + v + "px))"; };
-      var done = function () { flying = null; res(); };
-      if (!pkt.animate) { done(); return; }
-      flying = pkt.animate([
-        { transform: f(from), opacity: 0 },
-        { transform: f(from), opacity: 1, offset: 0.15 },
-        { transform: f(to), opacity: 1, offset: 0.85 },
-        { transform: f(to), opacity: 0 }
-      ], { duration: 1100, easing: "ease-in-out" });
-      flying.onfinish = done; flying.oncancel = done;
+      flow.fly = { node: st.node, type: st.type, tone: st.tone || "", t0: performance.now(), dur: 1100 };
+      later(res, 1100);
     });
   }
 
@@ -219,7 +211,7 @@
       var i = 0; sayEl.textContent = "";
       (function tick() {
         if (my !== gen) { res(); return; }
-        sayEl.textContent = txt.slice(0, ++i);
+        sayEl.textContent = flow.typed = txt.slice(0, ++i);
         if (i < txt.length) later(tick, 60); else later(res, 350);
       })();
     });
@@ -257,7 +249,7 @@
   }
   function stop() {
     gen++; playing = false; clearTimers();
-    if (flying) { try { flying.cancel(); } catch (e) {} }
+    flow.fly = null;
     btn();
   }
   function btn() { playBtn.textContent = playing ? "일시정지" : (idx >= steps.length - 1 ? "다시 재생" : "재생"); }
@@ -265,6 +257,8 @@
   function select(i, hold) {
     stop();
     cur = i; var sc = SC[i]; steps = build(sc);
+    flow.i = i; flow.sc = { motion: sc.motion, person: sc.person };
+    flow.steps = steps.map(function (x) { return { type: x.type, node: x.node || "", tone: x.tone || "" }; });
     var bs = chipsEl.children;
     for (var k = 0; k < bs.length; k++) bs[k].setAttribute("aria-pressed", String(k === i));
     sceneEl.textContent = sc.scene;

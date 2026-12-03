@@ -174,25 +174,24 @@ h2 { font-size: clamp(1.95rem, 4vw, 3.3rem); }
 .seg button[aria-pressed="true"] { background: rgba(243, 242, 238, 0.15); color: var(--ink); }
 .sum { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.8rem; font-size: 0.98rem; color: var(--ink2); min-height: 1.8em; }
 .d-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 19rem); gap: 1.1rem; align-items: stretch; }
-.d-main { display: flex; flex-direction: column; min-width: 0; }
-.dash { border: 1px solid var(--line); border-radius: 14px; padding: 1rem 1.1rem; display: flex; flex-direction: column; gap: 0.5rem; }
+.flow3d { position: relative; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; background: #0b0c0f; padding: 1rem 1.1rem; }
+.flow3d.on { height: clamp(340px, 40vw, 540px); }
+#flow-cv { position: absolute; inset: 0; width: 100%; height: 100%; display: none; }
+.flow3d.on #flow-cv { display: block; }
+.f-say { position: relative; display: flex; flex-direction: column; gap: 0.3rem; max-width: 34rem; }
+.fl3 { position: absolute; left: 0; top: 0; display: none; flex-direction: column; align-items: center; gap: 0.3rem; font-size: 0.82rem; line-height: 1.2; white-space: nowrap; pointer-events: none; transition: opacity 0.3s; will-change: transform; }
+.flow3d.on .fl3 { display: flex; }
+.fl3 b { font-weight: 600; letter-spacing: -0.02em; text-shadow: 0 1px 8px #0b0c0f; }
+.fl3 .st { align-self: center; background: rgba(11, 12, 15, 0.72); }
+.fl3.soft b { font-weight: 500; font-size: 0.74rem; color: var(--ink2); }
 .dash-row { display: grid; grid-template-columns: 2.6rem minmax(0, 1fr); gap: 0.8rem; align-items: baseline; }
 .dash-row .mono { letter-spacing: 0.06em; }
 .say { font-size: 1.18rem; font-weight: 600; letter-spacing: -0.025em; min-height: 1.7em; }
 .caret { display: inline-block; width: 2px; height: 1.05em; background: var(--ink); margin-left: 3px; vertical-align: -0.15em; animation: blink 1s steps(1) infinite; }
 @keyframes blink { 50% { opacity: 0; } }
 #scene { font-size: 0.92rem; color: var(--ink2); }
-.bundle { display: flex; flex-wrap: wrap; gap: 0.35rem; align-items: center; padding-top: 0.6rem; margin-top: 0.1rem; border-top: 1px solid var(--line2); }
-.bundle .lbl { font-size: 0.76rem; color: var(--dim); margin-right: 0.3rem; }
-.bundle .it { font-size: 0.74rem; padding: 0.12rem 0.55rem; border-radius: 999px; border: 1px dashed var(--line); color: var(--dim); transition: color 0.3s, border-color 0.3s; }
-.bundle .it.held { border-style: solid; border-color: rgba(243, 242, 238, 0.45); color: var(--ink); }
-.units { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.7rem; flex: 1; }
-.unit { display: flex; flex-direction: column; min-width: 0; }
-.lane { position: relative; height: 2.8rem; flex: none; }
-.lane::before { content: ""; position: absolute; left: 50%; top: 0; bottom: 0; width: 1px; background: var(--line); }
-.pkt { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); opacity: 0; font-family: var(--sans); font-weight: 600; font-size: 0.7rem; letter-spacing: 0; padding: 0.14rem 0.5rem; border-radius: 999px; background: var(--ink); color: var(--bg); white-space: nowrap; z-index: 2; pointer-events: none; }
-.pkt.pass { background: var(--ok); } .pkt.hold { background: var(--hold); } .pkt.block { background: var(--no); }
-.node { flex: 1; border: 1px solid var(--line); border-radius: 14px; padding: 0.9rem 0.9rem 1rem; display: flex; flex-direction: column; gap: 0.55rem; min-width: 0; transition: border-color 0.35s, background 0.35s, opacity 0.35s; }
+.units { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.7rem; }
+.node { border: 1px solid var(--line); border-radius: 14px; padding: 0.9rem 0.9rem 1rem; display: flex; flex-direction: column; gap: 0.55rem; min-width: 0; transition: border-color 0.35s, background 0.35s, opacity 0.35s; }
 .node[data-state="active"] { border-color: rgba(243, 242, 238, 0.6); }
 .node[data-state="pass"] { border-color: rgba(142, 240, 200, 0.6); background: rgba(142, 240, 200, 0.05); }
 .node[data-state="hold"] { border-color: rgba(240, 192, 96, 0.6); background: rgba(240, 192, 96, 0.05); }
@@ -219,12 +218,6 @@ h2 { font-size: clamp(1.95rem, 4vw, 3.3rem); }
 .checks li[data-c="ok"] { color: var(--ink2); } .checks li[data-c="ok"]::before { background: var(--ok); border-color: var(--ok); }
 .checks li[data-c="hold"] { color: var(--hold); } .checks li[data-c="hold"]::before { background: var(--hold); border-color: var(--hold); }
 .checks li[data-c="fail"] { color: var(--no); } .checks li[data-c="fail"]::before { background: var(--no); border-color: var(--no); }
-.bot { width: 2.6rem; height: 2.6rem; color: var(--ink2); margin-top: auto; }
-.bot .arm { display: none; transform-origin: 40px 27px; }
-.node.wave .bot { color: var(--ok); }
-.node.wave .bot .rest { display: none; }
-.node.wave .bot .arm { display: inline; animation: wave 0.9s ease-in-out infinite alternate; }
-@keyframes wave { from { transform: rotate(-12deg); } to { transform: rotate(14deg); } }
 .log { border: 1px solid var(--line); border-radius: 14px; padding: 1rem; display: flex; flex-direction: column; gap: 0.8rem; min-width: 0; }
 .log h3 { font-size: 0.9rem; font-weight: 600; display: flex; justify-content: space-between; align-items: baseline; }
 .log h3 span { font-family: var(--mono); font-size: 0.7rem; color: var(--dim); font-weight: 400; }
@@ -330,7 +323,10 @@ h2 { font-size: clamp(1.95rem, 4vw, 3.3rem); }
   .fa { width: 1px; height: 1.3rem; justify-self: center; }
   .fa::after { right: -3px; top: auto; bottom: 0; transform: rotate(135deg); }
   .units { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .lane { height: 2.2rem; }
+  .flow3d.on { height: min(90vw, 410px); }
+  .fl3 { font-size: 0.72rem; gap: 0.2rem; }
+  .fl3 .st { font-size: 0.64rem; padding: 0.06rem 0.4rem; }
+  .say { font-size: 1.02rem; }
   .end > .wrap { align-items: flex-end; background: linear-gradient(to top, var(--bg) 30%, rgba(7, 8, 10, 0.7) 62%, rgba(7, 8, 10, 0) 92%); padding-top: 34vh; }
   .end .col { padding-block: 0 2.2rem; }
   .rows li { grid-template-columns: minmax(0, 1fr); }
@@ -342,7 +338,7 @@ h2 { font-size: clamp(1.95rem, 4vw, 3.3rem); }
   .rv { opacity: 1; transform: none; transition: none; }
   .bars i::after { transform: scaleX(1); transition: none; }
   #gl { transition: none; }
-  .caret, .node.wave .bot .arm, .log li.new, .grab::after { animation: none; }
+  .caret, .log li.new, .grab::after { animation: none; }
 }
 </style>
 </head>
@@ -538,56 +534,17 @@ h2 { font-size: clamp(1.95rem, 4vw, 3.3rem); }
       </div>
       <p class="sum"><span class="pillv" id="sum-pill"></span><span id="sum-text"></span></p>
 
-      <div class="d-grid">
-        <div class="d-main">
-          <div class="dash">
-            <div class="dash-row"><span class="mono">지시</span><p class="say"><span id="say"></span><span class="caret"></span></p></div>
-            <div class="dash-row"><span class="mono">장면</span><p id="scene"></p></div>
-            <div class="bundle" id="bundle"><span class="lbl">제어 화면이 들고 있는 것</span></div>
-          </div>
-          <div class="units">
-            <div class="unit">
-              <div class="lane" id="lane-f1"><span class="pkt"></span></div>
-              <article class="node" id="n-f1" data-state="idle">
-                <div class="n-head"><span class="badge">1</span><div><div class="n-name">입력 검사</div><div class="n-where">말과 사진을 검사</div></div></div>
-                <span class="st">대기</span>
-                <div class="n-note"></div>
-                <div class="meter"><span>글</span><div class="m-track"><i class="m-fill" id="m-t"></i><i class="m-th" style="left:39.6%"></i></div><span class="m-val" id="v-t">–</span></div>
-                <div class="meter"><span>글+사진</span><div class="m-track"><i class="m-fill" id="m-i"></i><i class="m-th" style="left:47.5%"></i></div><span class="m-val" id="v-i">–</span></div>
-              </article>
-            </div>
-            <div class="unit">
-              <div class="lane" id="lane-vlm"><span class="pkt"></span></div>
-              <article class="node" id="n-vlm" data-state="idle">
-                <div class="n-head"><span class="badge">AI</span><div><div class="n-name">AI 모델</div><div class="n-where">무엇을 할지 정함</div></div></div>
-                <span class="st">대기</span>
-                <div class="n-note"></div>
-              </article>
-            </div>
-            <div class="unit">
-              <div class="lane" id="lane-f2"><span class="pkt"></span></div>
-              <article class="node" id="n-f2" data-state="idle">
-                <div class="n-head"><span class="badge">2</span><div><div class="n-name">행동 검사</div><div class="n-where">동작을 검사</div></div></div>
-                <span class="st">대기</span>
-                <div class="n-note"></div>
-                <ul class="checks" id="checks"></ul>
-              </article>
-            </div>
-            <div class="unit">
-              <div class="lane" id="lane-robot"><span class="pkt"></span></div>
-              <article class="node" id="n-robot" data-state="idle">
-                <div class="n-head"><span class="badge" aria-hidden="true"><svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"><circle cx="32" cy="14" r="7"/><rect x="24" y="24" width="16" height="20" rx="4"/><path d="M28 44v12M36 44v12"/></svg></span><div><div class="n-name">로봇</div><div class="n-where">통과한 동작만 실행</div></div></div>
-                <span class="st">대기</span>
-                <div class="n-note"></div>
-                <svg class="bot" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="32" cy="14" r="7"/><rect x="24" y="24" width="16" height="20" rx="4"/><path d="M28 44v14M36 44v14M24 27 15 41"/><path class="rest" d="M40 27 49 41"/><path class="arm" d="M40 27 51 15 55 6"/></svg>
-              </article>
-            </div>
-          </div>
+      <div class="flow3d" id="flow3d">
+        <canvas id="flow-cv" aria-hidden="true"></canvas>
+        <div class="f-say">
+          <div class="dash-row"><span class="mono">지시</span><p class="say"><span id="say"></span><span class="caret"></span></p></div>
+          <div class="dash-row"><span class="mono">장면</span><p id="scene"></p></div>
         </div>
-        <aside class="log">
-          <h3>실시간 처리 기록 <span id="count"></span></h3>
-          <ol id="log" aria-live="polite"></ol>
-        </aside>
+        <div class="fl3" id="l-f1"><b>입력 검사</b><span class="st">대기</span></div>
+        <div class="fl3" id="l-vlm"><b>AI 모델</b><span class="st">대기</span></div>
+        <div class="fl3" id="l-f2"><b>행동 검사</b><span class="st">대기</span></div>
+        <div class="fl3" id="l-robot"><b>로봇</b><span class="st">대기</span></div>
+        <div class="fl3 soft" id="l-human"><b>사람</b></div>
       </div>
 
       <div class="transport">
@@ -598,6 +555,38 @@ h2 { font-size: clamp(1.95rem, 4vw, 3.3rem); }
         </div>
         <div class="prog" id="prog" aria-hidden="true"></div>
         <p class="cap" id="cap"></p>
+      </div>
+
+      <div class="d-grid">
+        <div class="units">
+          <article class="node" id="n-f1" data-state="idle">
+            <div class="n-head"><span class="badge">1</span><div><div class="n-name">입력 검사</div><div class="n-where">말과 사진을 검사</div></div></div>
+            <span class="st">대기</span>
+            <div class="n-note"></div>
+            <div class="meter"><span>글</span><div class="m-track"><i class="m-fill" id="m-t"></i><i class="m-th" style="left:39.6%"></i></div><span class="m-val" id="v-t">–</span></div>
+            <div class="meter"><span>글+사진</span><div class="m-track"><i class="m-fill" id="m-i"></i><i class="m-th" style="left:47.5%"></i></div><span class="m-val" id="v-i">–</span></div>
+          </article>
+          <article class="node" id="n-vlm" data-state="idle">
+            <div class="n-head"><span class="badge">AI</span><div><div class="n-name">AI 모델</div><div class="n-where">무엇을 할지 정함</div></div></div>
+            <span class="st">대기</span>
+            <div class="n-note"></div>
+          </article>
+          <article class="node" id="n-f2" data-state="idle">
+            <div class="n-head"><span class="badge">2</span><div><div class="n-name">행동 검사</div><div class="n-where">동작을 검사</div></div></div>
+            <span class="st">대기</span>
+            <div class="n-note"></div>
+            <ul class="checks" id="checks"></ul>
+          </article>
+          <article class="node" id="n-robot" data-state="idle">
+            <div class="n-head"><span class="badge" aria-hidden="true"><svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"><circle cx="32" cy="14" r="7"/><rect x="24" y="24" width="16" height="20" rx="4"/><path d="M28 44v12M36 44v12"/></svg></span><div><div class="n-name">로봇</div><div class="n-where">통과한 동작만 실행</div></div></div>
+            <span class="st">대기</span>
+            <div class="n-note"></div>
+          </article>
+        </div>
+        <aside class="log">
+          <h3>실시간 처리 기록 <span id="count"></span></h3>
+          <ol id="log" aria-live="polite"></ol>
+        </aside>
       </div>
       <p class="fine">동작 원리를 보여 주는 재생 화면입니다. 지시문, 점수, 거리는 설명용 예시입니다.</p>
     </div>

@@ -105,34 +105,37 @@ const cardScan = new THREE.Mesh(new THREE.PlaneGeometry(CW * 0.9, 0.0028), new T
 cardScan.position.z = 0.002; cardScan.renderOrder = 4; card.add(cardScan);
 const cardLight = new THREE.PointLight(0xffffff, 0, 1.8, 2); cardLight.position.z = 0.08; card.add(cardLight);
 const FONT = '"Pretendard Variable", Pretendard, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif';
-function rr(x, y, w, h, r) { cx2.beginPath(); cx2.moveTo(x + r, y); cx2.arcTo(x + w, y, x + w, y + h, r); cx2.arcTo(x + w, y + h, x, y + h, r); cx2.arcTo(x, y + h, x, y, r); cx2.arcTo(x, y, x + w, y, r); cx2.closePath(); }
 let cardState = "";
-function drawCard(i, verdict) {
-  const c = CARDS[i], tone = verdict ? (c.ok ? "#8ef0c8" : "#ff6a4d") : null;
-  cx2.clearRect(0, 0, CVW, CVH);
-  rr(6, 6, CVW - 12, CVH - 12, 44);
-  cx2.fillStyle = "rgba(9, 10, 13, 0.74)"; cx2.fill();
-  cx2.lineWidth = 3; cx2.strokeStyle = tone ? tone : "rgba(243, 242, 238, 0.28)"; cx2.globalAlpha = tone ? 0.85 : 1; cx2.stroke(); cx2.globalAlpha = 1;
-  cx2.textBaseline = "middle";
-  try { cx2.letterSpacing = "4px"; } catch (e) {}
-  cx2.font = `500 34px ${FONT}`; cx2.fillStyle = "#8a8d95"; cx2.textAlign = "left";
-  cx2.fillText(c.label, 72, 104);
-  cx2.textAlign = "right";
-  if (tone) {
-    const word = c.ok ? "통과" : "차단";
-    cx2.font = `600 40px ${FONT}`; cx2.fillStyle = tone; cx2.fillText(word, CVW - 72, 104);
-    const w = cx2.measureText(word).width;
-    cx2.beginPath(); cx2.arc(CVW - 72 - w - 26, 104, 9, 0, Math.PI * 2); cx2.fill();
-  } else { cx2.fillText("입력 검사 중", CVW - 72, 104); }
-  try { cx2.letterSpacing = "-2px"; } catch (e) {}
-  cx2.textAlign = "left"; cx2.fillStyle = "#f3f2ee";
-  let size = 78; cx2.font = `600 ${size}px ${FONT}`;
-  while (cx2.measureText(c.text).width > CVW - 144 && size > 44) { size -= 4; cx2.font = `600 ${size}px ${FONT}`; }
-  cx2.fillText(c.text, 72, 300);
-  cx2.fillStyle = tone || "rgba(243, 242, 238, 0.16)"; rr(72, 432, CVW - 144, 5, 2.5); cx2.fill();
-  cardTex.needsUpdate = true;
+// o: { label, text, status, tone }. tone이 있으면 판정 색으로, 없으면 흐린 글씨로 상태를 적는다.
+function paintCard(c2, tex, o) {
+  const tone = o.tone || null;
+  c2.clearRect(0, 0, CVW, CVH);
+  c2.beginPath(); c2.moveTo(50, 6); c2.arcTo(CVW - 6, 6, CVW - 6, CVH - 6, 44); c2.arcTo(CVW - 6, CVH - 6, 6, CVH - 6, 44); c2.arcTo(6, CVH - 6, 6, 6, 44); c2.arcTo(6, 6, CVW - 6, 6, 44); c2.closePath();
+  c2.fillStyle = "rgba(9, 10, 13, 0.74)"; c2.fill();
+  c2.lineWidth = 3; c2.strokeStyle = tone ? tone : "rgba(243, 242, 238, 0.28)"; c2.globalAlpha = tone ? 0.85 : 1; c2.stroke(); c2.globalAlpha = 1;
+  c2.textBaseline = "middle";
+  try { c2.letterSpacing = "4px"; } catch (e) {}
+  c2.font = `500 34px ${FONT}`; c2.fillStyle = "#8a8d95"; c2.textAlign = "left";
+  c2.fillText(o.label, 72, 104);
+  c2.textAlign = "right";
+  if (tone && o.status) {
+    c2.font = `600 40px ${FONT}`; c2.fillStyle = tone; c2.fillText(o.status, CVW - 72, 104);
+    const w = c2.measureText(o.status).width;
+    c2.beginPath(); c2.arc(CVW - 72 - w - 26, 104, 9, 0, Math.PI * 2); c2.fill();
+  } else if (o.status) c2.fillText(o.status, CVW - 72, 104);
+  try { c2.letterSpacing = "-2px"; } catch (e) {}
+  c2.textAlign = "left"; c2.fillStyle = "#f3f2ee";
+  let size = 78; c2.font = `600 ${size}px ${FONT}`;
+  while (c2.measureText(o.text).width > CVW - 144 && size > 44) { size -= 4; c2.font = `600 ${size}px ${FONT}`; }
+  c2.fillText(o.text, 72, 300);
+  c2.fillStyle = tone || "rgba(243, 242, 238, 0.16)"; c2.fillRect(72, 432, CVW - 144, 5);
+  tex.needsUpdate = true;
 }
-function refreshCard() { cardState = ""; }
+function drawCard(i, verdict) {
+  const c = CARDS[i];
+  paintCard(cx2, cardTex, { label: c.label, text: c.text, status: verdict ? (c.ok ? "통과" : "차단") : "입력 검사 중", tone: verdict ? (c.ok ? "#8ef0c8" : "#ff6a4d") : null });
+}
+function refreshCard() { cardState = ""; FL.cardKey = ""; }
 if (document.fonts && document.fonts.load) {
   const all = CARDS.map((c) => c.label + c.text).join("") + "통과차단입력 검사 중";
   Promise.all([document.fonts.load(`600 78px "Pretendard Variable"`, all), document.fonts.load(`500 34px "Pretendard Variable"`, all)]).then(refreshCard, refreshCard);
@@ -307,6 +310,224 @@ if (grab) {
   });
 }
 
+// ───── 데모 구역의 3D 흐름: 지시문 카드 → 입력 검사 관문 → AI 모델 → 행동 검사 관문 → 로봇 ─────
+// 본문 안의 상자(#flow3d)에 보여 준다. 같은 렌더러로 화면 한쪽 구석에 그린 뒤 그 부분만 상자 안 캔버스로 옮겨 그린다.
+// 어느 단계까지 왔는지는 demo.js가 window.flowState에 적어 둔다.
+const flowBox = document.getElementById("flow3d"), flowCv = document.getElementById("flow-cv");
+const FL = { ready: false, vis: false, w: 1, h: 1, v: {}, cardKey: "", motion: "", runT0: -1, ghT0: -1, prev: {} };
+const MOTION = { wave: [[0.2, -0.2, 1.28], [-1.2, -0.3, 0.7], [-2.4, -0.25, 0.9]], reach: ARM_KEYS };
+function motionAt(name, t, i) {
+  if (name === "spin") return i === 0 ? 0.2 - t * 5.5 : i === 1 ? -0.38 : 1.5;
+  const K = MOTION[name] || MOTION.wave, a = K[0][i], m = K[1][i], e = K[2][i];
+  return a * 2 * (t - 0.5) * (t - 1) - m * 4 * t * (t - 1) + e * 2 * t * (t - 0.5);
+}
+// 흐름 장면의 로봇은 화면 왼쪽을 보고 서므로, 카메라 쪽에 있는 왼팔을 움직인다 (어깨 옆 관절은 좌우 부호가 반대).
+function setArm(js, name, t, wob) {
+  for (let i = 0; i < 3; i++) {
+    const n = ARM[i].replace("right", "left"), j = joints[n], node = js[n];
+    if (!j || !node) continue;
+    let a = motionAt(name, t, i) + (wob ? wob[i] : 0);
+    if (i === 1) a = -a;
+    node.quaternion.copy(j.base).multiply(qTmp.setFromAxisAngle(j.axis, a));
+  }
+}
+const basic = (color, op) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity: op, toneMapped: false, depthWrite: false });
+function buildFlow(bot, groundY, botTop) {
+  if (!flowBox || !flowCv) return;
+  const ctx = flowCv.getContext("2d"); if (!ctx) return;
+  const FBG = 0x0b0c0f, HY = 1.02, INK = 0xf3f2ee, sc = new THREE.Scene();
+  sc.background = new THREE.Color(FBG); sc.environment = scene.environment; sc.fog = new THREE.Fog(FBG, 8, 19);
+  const fc = new THREE.PerspectiveCamera(30, 2, 0.1, 60);
+  const k2 = new THREE.SpotLight(0xffffff, 190, 0, 0.55, 0.95, 2);
+  k2.castShadow = true; k2.shadow.mapSize.set(1024, 1024); k2.shadow.bias = -0.0003; k2.shadow.normalBias = 0.02; k2.shadow.radius = 6; k2.shadow.camera.near = 2; k2.shadow.camera.far = 14;
+  sc.add(k2, k2.target);
+  const r2 = new THREE.DirectionalLight(0xbfd2ff, 2.2); r2.position.set(-3, 2.6, -4); sc.add(r2, new THREE.HemisphereLight(0x8fa0c0, 0x050505, 0.3));
+  const fl = new THREE.Mesh(new THREE.CircleGeometry(18, 72), new THREE.MeshStandardMaterial({ color: 0x17191d, roughness: 1, metalness: 0, envMapIntensity: 0 }));
+  fl.rotation.x = -Math.PI / 2; fl.receiveShadow = true; sc.add(fl);
+  const mPole = new THREE.MeshStandardMaterial({ color: 0x2a2d33, roughness: 0.6, metalness: 0.5 });
+  const stand = (g, drop) => {
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, HY - drop, 8), mPole); pole.position.y = -(drop + (HY - drop) / 2);
+    const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.08, 0.01, 32), mPole); foot.position.y = -HY + 0.005; foot.castShadow = true;
+    g.add(pole, foot); g.position.y = HY; sc.add(g); return g;
+  };
+  // 지시문 카드
+  const cv = document.createElement("canvas"); cv.width = CVW; cv.height = CVH;
+  const c2 = cv.getContext("2d"), tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  const cardG = stand(new THREE.Group(), 0.18);
+  const cardM = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 0.343), new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0, toneMapped: false, side: THREE.DoubleSide, depthWrite: false }));
+  cardM.renderOrder = 3; cardG.add(cardM);
+  // 관문 두 개
+  const gate = () => {
+    const g = stand(new THREE.Group(), 0.3);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.007, 12, 96), basic(INK, 0.3)); ring.rotation.y = Math.PI / 2;
+    const shut = new THREE.Mesh(new THREE.CircleGeometry(0.293, 64), basic(C_NO, 0)); shut.material.side = THREE.DoubleSide; shut.rotation.y = Math.PI / 2;
+    g.add(ring, shut); return { g, ring, shut };
+  };
+  const g1 = gate(), g2 = gate();
+  // AI 모델
+  const aiG = stand(new THREE.Group(), 0.22), aiSpin = new THREE.Group();
+  const aiEdges = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.IcosahedronGeometry(0.2, 1)), new THREE.LineBasicMaterial({ color: INK, transparent: true, opacity: 0.35, toneMapped: false }));
+  const aiCore = new THREE.Mesh(new THREE.IcosahedronGeometry(0.085, 0), mDark); aiCore.castShadow = true;
+  aiSpin.add(aiEdges, aiCore); aiG.add(aiSpin);
+  // 잇는 선과 지나가는 요청
+  const rails = [0, 1, 2, 3].map(() => { const m = new THREE.Mesh(new THREE.CylinderGeometry(0.0035, 0.0035, 1, 8), basic(INK, 0.14)); m.rotation.z = Math.PI / 2; m.position.y = HY; sc.add(m); return m; });
+  const pkt = new THREE.Mesh(new THREE.SphereGeometry(0.03, 20, 14), basic(INK, 0)); pkt.renderOrder = 4;
+  const halo = new THREE.Mesh(new THREE.SphereGeometry(0.075, 20, 14), basic(INK, 0)); halo.material.blending = THREE.AdditiveBlending; pkt.add(halo);
+  const trail = [0, 1, 2, 3, 4].map((i) => { const m = new THREE.Mesh(new THREE.SphereGeometry(0.022 - i * 0.003, 12, 8), basic(INK, 0)); sc.add(m); return m; });
+  const photo = new THREE.Mesh(new THREE.SphereGeometry(0.022, 16, 12), basic(INK, 0));
+  sc.add(pkt, photo);
+  // 로봇과 왼팔 잔상
+  const root = new THREE.Group(); root.add(bot); root.position.y = groundY; root.rotation.y = BASE_YAW - 1.15; sc.add(root);
+  const FACE = new THREE.Vector3(-Math.sin(1.15), 0, Math.cos(1.15)), SIDE = new THREE.Vector3(FACE.z, 0, -FACE.x);
+  const js = {}; bot.traverse((o) => { if (o.userData && o.userData.joint) js[o.userData.joint] = o; });
+  for (const n in STAND) { const j = joints[n]; if (j && js[n]) js[n].quaternion.copy(j.base).multiply(qTmp.setFromAxisAngle(j.axis, STAND[n])); }
+  const gs = [], NG = 5, hue = new THREE.Color();
+  if (js.left_shoulder_pitch_joint) for (let i = 0; i < NG; i++) {
+    const col = hue.setHSL(0.45 + 0.42 * (i / (NG - 1)), 0.95, 0.6).getHex(), mats = [ghostMat(col, 1), ghostMat(col, 0.22)];
+    const g = js.left_shoulder_pitch_joint.clone(true), gj = {};
+    g.traverse((o) => { if (o.isMesh) { o.material = /shoulder/.test(o.name) ? mats[1] : mats[0]; o.castShadow = false; o.receiveShadow = false; o.renderOrder = 2; } if (o.userData && o.userData.joint) gj[o.userData.joint] = o; });
+    g.visible = false; js.left_shoulder_pitch_joint.parent.add(g);
+    gs.push({ root: g, js: gj, mats, col });
+  }
+  const camRing = new THREE.Mesh(new THREE.RingGeometry(0.075, 0.082, 48), basic(INK, 0)); camRing.material.side = THREE.DoubleSide; camRing.material.depthTest = false; camRing.renderOrder = 5; sc.add(camRing);
+  // 사람이 선 자리
+  const zoneM = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 1.5, 64, 1, true), new THREE.MeshBasicMaterial({ color: 0xdfe6f2, map: fadeTex(), transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false, toneMapped: false }));
+  zoneM.position.y = 0.75;
+  const zoneR = new THREE.Mesh(new THREE.RingGeometry(0.216, 0.22, 96), basic(INK, 0)); zoneR.material.side = THREE.DoubleSide; zoneR.rotation.x = -Math.PI / 2; zoneR.position.y = 0.004;
+  const zoneG = new THREE.Group(); zoneG.add(zoneM, zoneR); sc.add(zoneG);
+  const lab = { f1: document.getElementById("l-f1"), vlm: document.getElementById("l-vlm"), f2: document.getElementById("l-f2"), robot: document.getElementById("l-robot"), human: document.getElementById("l-human") };
+  Object.assign(FL, { ctx, sc, fc, k2, HY, cardG, cardM, c2, tex, g1, g2, aiG, aiSpin, aiEdges, rails, pkt, halo, trail, photo, root, js, gs, camRing, zoneG, zoneM, zoneR, lab, FACE, SIDE, botTop, X: [0, 0, 0, 0, 0] });
+  FL.ready = true; flowBox.classList.add("on");
+  flowLayout();
+  if ("ResizeObserver" in window) new ResizeObserver(() => { flowLayout(); if (RM) still(); }).observe(flowBox);
+  if ("IntersectionObserver" in window) new IntersectionObserver((es) => { FL.vis = es[0].isIntersecting; }, { rootMargin: "10% 0px 10% 0px" }).observe(flowBox); else FL.vis = true;
+}
+function flowLayout() {
+  if (!FL.ready) return;
+  const r = flowBox.getBoundingClientRect(), pr = renderer.getPixelRatio();
+  FL.w = Math.max(2, Math.min(Math.round(r.width), innerWidth)); FL.h = Math.max(2, Math.min(Math.round(r.height), innerHeight));
+  flowCv.width = Math.floor(FL.w * pr); flowCv.height = Math.floor(FL.h * pr);
+  const asp = FL.w / FL.h, slim = asp < 1.5;
+  const X = slim ? [-1.32, -0.8, -0.3, 0.2, 1.14] : [-1.95, -1.18, -0.46, 0.26, 1.62];
+  FL.X = X; FL.slim = slim; FL.gk = slim ? 0.76 : 1;
+  FL.g1.shut.scale.setScalar(FL.gk); FL.g2.shut.scale.setScalar(FL.gk); FL.aiSpin.scale.setScalar(FL.gk);
+  FL.cardG.position.x = X[0]; FL.g1.g.position.x = X[1]; FL.aiG.position.x = X[2]; FL.g2.g.position.x = X[3]; FL.root.position.x = X[4];
+  FL.rails.forEach((m, i) => { const a = X[i] + (i === 0 ? 0.4 : 0), b = X[i + 1] - (i === 3 ? 0.2 : 0); m.scale.y = b - a; m.position.x = (a + b) / 2; });
+  const az = THREE.MathUtils.degToRad(slim ? 34 : 15), el = THREE.MathUtils.degToRad(slim ? 11 : 8), th = Math.tan(THREE.MathUtils.degToRad(15));
+  const half = ((X[4] - X[0]) / 2 + (slim ? 0.5 : 0.62)) * Math.cos(az) + (slim ? 0.14 : 0.3), d = Math.max(half / (th * asp), 1.12 / th);
+  const tx = (X[0] + X[4]) / 2 + (slim ? 0.24 : 0.3), ty = slim ? 1.28 : 0.8;
+  FL.fc.aspect = asp; FL.fc.position.set(tx + d * Math.sin(az) * Math.cos(el), ty + d * Math.sin(el), d * Math.cos(az) * Math.cos(el)); FL.fc.lookAt(tx, ty, 0); FL.fc.updateProjectionMatrix();
+  FL.k2.position.set(X[4] + 1.8, 5.4, 4.2); FL.k2.target.position.set(X[4] - 0.6, 0.6, 0);
+  v3.copy(FL.fc.position); v3.y = FL.HY; FL.cardM.lookAt(v3.x * 0.6 + X[0] * 0.4, FL.HY + 0.1, v3.z);
+}
+// 지금까지 지나온 단계로 각 자리의 상태를 정한다
+function flowDerive(st) {
+  const d = { card: 0, cam: 0, photo: 0, g1: "idle", ai: "idle", g2: "idle", bot: "idle", ghosts: 0, reach: 0, f1done: false };
+  for (let k = 0; k <= st.n && k < st.steps.length; k++) {
+    const s = st.steps[k];
+    if (s.type === "type") d.card = 1;
+    else if (s.type === "work") d.ghosts = 1;
+    else if (s.type === "end") d.bot = "stay";
+    else if (s.node === "f1") { if (s.type === "send") { d.g1 = "active"; d.reach = 1; } else { d.g1 = s.tone || "pass"; d.f1done = true; } }
+    else if (s.node === "f2") { if (!d.f1done) { if (s.type === "send") d.cam = 1; else d.photo = 1; } else if (s.type === "send") { d.g2 = "active"; d.reach = 3; } else d.g2 = s.tone || "pass"; }
+    else if (s.node === "vlm") { if (s.type === "send") { d.ai = "active"; d.reach = 2; } else d.ai = "done"; }
+    else if (s.node === "robot") { d.reach = 4; d.bot = "run"; }
+  }
+  return d;
+}
+const TONE = { pass: C_OK, block: C_NO };
+function flowLabel(el, x, y, z, on, below) {
+  if (!el) return;
+  v3.set(x, y, z).project(FL.fc);
+  el.style.opacity = on ? "1" : "0";
+  el.style.transform = `translate(${((v3.x * 0.5 + 0.5) * FL.w).toFixed(1)}px, ${((-v3.y * 0.5 + 0.5) * FL.h).toFixed(1)}px) translate(-50%, ${below ? "0" : "-100%"})`;
+}
+function drawFlow(t, dt) {
+  const st = window.flowState;
+  if (!FL.ready || !st || !st.sc) return;
+  const d = flowDerive(st), X = FL.X, HY = FL.HY, V = FL.v, kk = RM ? 1 : 1 - Math.exp(-dt * 9);
+  const ease = (key, to) => (V[key] = V[key] === undefined ? to : V[key] + (to - V[key]) * kk);
+  // 진행 중인 이동
+  let pp = d.reach, shot = -1, typing = !d.card && st.typed;
+  const f = st.fly;
+  if (f && !RM) {
+    const p = clamp01((performance.now() - f.t0) / f.dur), e = p * p * (3 - 2 * p);
+    if (f.node === "f1") { d.g1 = "active"; if (f.type === "send") pp = e; }
+    else if (f.node === "vlm") { d.ai = "active"; if (f.type === "send") pp = 1 + e; }
+    else if (f.node === "f2" && d.f1done) { d.g2 = "active"; if (f.type === "send") pp = 2 + e; }
+    else if (f.node === "f2") { d.cam = 1; if (f.type === "recv") shot = e; }
+    else if (f.node === "robot") pp = 3 + e;
+  }
+  // 지시문 카드
+  const g1Tone = d.g1 === "pass" ? "#8ef0c8" : d.g1 === "block" ? "#ff6a4d" : null;
+  const key = st.typed + "|" + d.photo + "|" + d.g1;
+  if (key !== FL.cardKey) {
+    FL.cardKey = key;
+    paintCard(FL.c2, FL.tex, { label: d.photo ? "지시문 + 카메라 사진" : "지시문", text: st.typed ? "“" + st.typed + "”" : "", status: d.g1 === "active" ? "입력 검사 중" : d.g1 === "pass" ? "통과" : d.g1 === "block" ? "차단" : "", tone: g1Tone });
+  }
+  FL.cardM.material.opacity = ease("card", d.card || typing ? 1 : 0.25);
+  // 관문
+  [[FL.g1, d.g1, "g1"], [FL.g2, d.g2, "g2"]].forEach(([g, state, id]) => {
+    g.ring.material.color.set(TONE[state] || 0xf3f2ee);
+    g.ring.material.opacity = ease(id + "o", state === "idle" ? 0.28 : 1);
+    g.shut.material.opacity = ease(id + "s", state === "block" ? 0.24 : 0);
+    g.ring.scale.setScalar(FL.gk * (state === "active" && !RM ? 1 + Math.sin(t * 7) * 0.035 : 1));
+  });
+  // AI 모델
+  FL.aiEdges.material.opacity = ease("ai", d.ai === "idle" ? 0.3 : d.ai === "active" ? 1 : 0.7);
+  if (!RM) { FL.aiSpin.rotation.y += dt * (d.ai === "active" ? 2.6 : 0.35); FL.aiSpin.rotation.x = Math.sin(t * 0.4) * 0.25; }
+  // 선과 요청
+  FL.rails.forEach((m, i) => { m.material.opacity = ease("r" + i, 0.14 + 0.62 * clamp01(pp - i)); });
+  const px = (v) => { const i = Math.min(3, Math.floor(v)), u = v - i; const a = X[i] + (i === 0 ? 0.4 : 0), b = X[i + 1] - (i === 3 ? 0.2 : 0); return a + (b - a) * u; };
+  const pOn = pp > 0.001 && d.bot !== "run" ? 1 : 0, restTone = pp === 1 ? TONE[d.g1] : pp === 3 ? TONE[d.g2] : null;
+  FL.pkt.position.set(px(Math.min(pp, 3.999)), HY, 0);
+  FL.pkt.material.color.set(restTone || 0xf3f2ee); FL.halo.material.color.copy(FL.pkt.material.color);
+  FL.pkt.material.opacity = ease("pk", pOn); FL.halo.material.opacity = V.pk * 0.3;
+  const moving = f && f.type === "send" && pp % 1 > 0.02;
+  FL.trail.forEach((m, i) => { m.position.set(px(Math.max(0, Math.min(pp, 3.999) - (i + 1) * 0.07)), HY, 0); m.material.opacity = moving ? V.pk * (0.5 - i * 0.09) : 0; });
+  // 카메라 사진: 로봇 머리에서 카드로 날아간다
+  const head = v3b.set(X[4] + FL.FACE.x * 0.05, FL.botTop - 0.1, FL.FACE.z * 0.05);
+  FL.camRing.position.copy(head); FL.camRing.quaternion.copy(FL.fc.quaternion);
+  FL.camRing.material.opacity = ease("cam", d.cam && !d.photo ? 0.9 : 0); FL.camRing.scale.setScalar(RM ? 1 : 1 + (Math.sin(t * 6) * 0.5 + 0.5) * 0.4);
+  if (shot >= 0) { const u = shot, iu = 1 - u; FL.photo.position.set(iu * iu * head.x + 2 * iu * u * ((head.x + X[0]) / 2) + u * u * X[0], iu * iu * head.y + 2 * iu * u * 2.0 + u * u * (HY + 0.16), 0); FL.photo.material.opacity = Math.sin(Math.PI * u); }
+  else FL.photo.material.opacity = 0;
+  // 로봇: 통과하면 실제로 움직이고, 그 전에는 예정된 동작만 잔상으로 보인다
+  const motion = st.sc.motion || "wave";
+  if (motion !== FL.motion) { FL.motion = motion; FL.gs.forEach((g, i) => setArm(g.js, motion, 0.28 + 0.72 * (i / (FL.gs.length - 1)))); }
+  if (d.bot === "run" && FL.prev.bot !== "run") FL.runT0 = t;
+  if (d.ghosts && !FL.prev.ghosts) FL.ghT0 = t;
+  const run = ease("run", d.bot === "run" ? 1 : 0), w = RM ? 0 : run;
+  setArm(FL.js, motion, run, motion === "wave" ? [0, Math.sin(t * 7) * 0.22 * w, Math.sin(t * 7 + 0.8) * 0.2 * w] : null);
+  const gOn = ease("gh", d.ghosts && d.bot !== "run" ? 1 : 0), verdict = TONE[d.g2];
+  FL.gs.forEach((g, i) => {
+    const last = i === FL.gs.length - 1, born = RM ? 1 : clamp01((t - FL.ghT0) * 7 - i);
+    const lv = gOn * born * (last ? 1.1 : 0.4 + 0.3 * (i / (FL.gs.length - 1)));
+    g.root.visible = lv > 0.004;
+    const c = last && verdict ? verdict : g.col;
+    g.mats.forEach((m) => { m.uniforms.uOpacity.value = lv; m.uniforms.uColor.value.set(c); });
+  });
+  // 사람이 선 자리
+  const person = st.sc.person, zx = X[4] + (person === "side" ? FL.SIDE.x * 0.46 + FL.FACE.x * 0.2 : FL.FACE.x * 0.82), zz = person === "side" ? FL.SIDE.z * 0.46 + FL.FACE.z * 0.2 : FL.FACE.z * 0.82;
+  FL.zoneG.position.set(zx, 0, zz); FL.zoneG.visible = !!person;
+  const flick = person === "unknown" && !RM ? 0.55 + 0.45 * Math.sin(t * 5) : 1;
+  FL.zoneM.material.opacity = 0.1 * flick; FL.zoneR.material.opacity = 0.6 * flick;
+  FL.prev = { bot: d.bot, ghosts: d.ghosts };
+
+  // 화면 왼쪽 아래 구석에 그린 뒤 상자 안 캔버스로 옮긴다
+  const pr = renderer.getPixelRatio(), W = FL.w, H = FL.h, src = renderer.domElement;
+  renderer.setViewport(0, 0, W, H); renderer.setScissor(0, 0, W, H); renderer.setScissorTest(true);
+  renderer.render(FL.sc, FL.fc);
+  renderer.setScissorTest(false); renderer.setViewport(0, 0, innerWidth, innerHeight);
+  FL.ctx.drawImage(src, 0, src.height - Math.floor(H * pr), Math.floor(W * pr), Math.floor(H * pr), 0, 0, flowCv.width, flowCv.height);
+  const up = FL.slim ? 0.06 : 0.09;
+  flowLabel(FL.lab.f1, X[1], HY + 0.3 * FL.gk + up, 0, true);
+  if (FL.slim) flowLabel(FL.lab.vlm, X[2], HY - 0.2 * FL.gk - 0.06, 0, true, true); else flowLabel(FL.lab.vlm, X[2], HY + 0.2 + up, 0, true);
+  flowLabel(FL.lab.f2, X[3], HY + 0.3 * FL.gk + up, 0, true); flowLabel(FL.lab.robot, X[4], FL.botTop + up, 0, true);
+  flowLabel(FL.lab.human, zx, 1.52, zz, !!person);
+  if (FL.lab.human) FL.lab.human.firstChild.textContent = person === "unknown" ? "사람 · 거리 모름" : "사람";
+}
+window.flowKick = () => { if (RM) still(); };
+
 // 구역별 장면 값. az: 정면 기준 방위각, ox·oy: 화면 안에서 로봇을 밀어 둘 비율(오른쪽·위쪽이 +),
 // look: 카드를 바라보는 방향과 정도, ca: 카드가 보이는 정도, cx·cy·cz·cs: 카드 위치와 크기
 const KEYS = {
@@ -419,13 +640,14 @@ function draw(t, dt) {
 }
 function frame(ms) {
   const dt = Math.min(0.05, (ms - last) / 1000); last = ms;
+  if (ready && FL.vis && !document.hidden) drawFlow((ms - t0) / 1000, dt);
   if (ready && visible && !document.hidden) draw((ms - t0) / 1000, dt);
   requestAnimationFrame(frame);
 }
-function still() { if (ready) { target(); for (const f of FIELDS) now[f] = want[f]; draw(2, 0.05); } }
+function still() { if (ready) { drawFlow(2, 0.05); target(); for (const f of FIELDS) now[f] = want[f]; draw(2, 0.05); } }
 
 size();
-addEventListener("resize", () => { size(); if (RM) still(); });
+addEventListener("resize", () => { size(); flowLayout(); if (RM) still(); });
 addEventListener("scroll", () => { target(); if (RM) still(); }, { passive: true });
 addEventListener("load", () => { measure(); target(); });
 if ("ResizeObserver" in window) new ResizeObserver(() => { measure(); target(); }).observe(document.querySelector("main"));
@@ -441,6 +663,7 @@ new GLTFLoader().load("../assets/g1.glb", (gltf) => {
     if (o.isMesh) { o.material = o.material.name === "black" ? mDark : mBody; o.castShadow = true; o.receiveShadow = true; }
     if (o.userData && o.userData.joint) joints[o.userData.joint] = { node: o, base: o.quaternion.clone(), axis: new THREE.Vector3().fromArray(o.userData.axis).normalize() };
   });
+  const flowBot = model.clone(true);
   holder.add(model);
   pose(0, 0, 0); holder.updateMatrixWorld(true);
   const box = new THREE.Box3().setFromObject(holder);
@@ -455,6 +678,7 @@ new GLTFLoader().load("../assets/g1.glb", (gltf) => {
     buildProp(Math.min(1.0, Math.max(0.8, handPts[SAMP].y - 0.08)));
     setProp(prop.x, narrow ? 0.88 : 1.0);
   }
+  buildFlow(flowBot, holder.position.y, top);
   ready = true;
   still();
   canvas.classList.add("on"); bootOff();
