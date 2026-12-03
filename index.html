@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>F1·F2 로봇 안전 필터</title>
-<meta name="description" content="로봇이 움직이기 전에 두 번 검사합니다. 위험한 지시는 F1이, 위험한 동작은 F2가 막습니다.">
+<meta name="description" content="로봇이 움직이기 전에 입력과 동작을 두 번 검사하는 AI 로봇 안전 필터입니다.">
 <meta property="og:type" content="website">
-<meta property="og:title" content="F1·F2 로봇 안전 필터 — 로봇이 움직이기 전에 두 번 검사합니다">
-<meta property="og:description" content="위험한 지시는 F1이, 위험한 동작은 F2가 로봇에 닿기 전에 막습니다. 데모를 직접 재생해 보세요.">
+<meta property="og:title" content="로봇과 협업, 위험하다고 생각하시죠? — F1·F2 로봇 안전 필터">
+<meta property="og:description" content="로봇이 움직이기 전에 입력과 동작을 두 번 검사합니다. 데모를 직접 체험해 보세요.">
 <meta property="og:image" content="https://songyeongwook.github.io/robot-safety-filter/assets/og.jpg">
 <meta property="og:url" content="https://songyeongwook.github.io/robot-safety-filter/">
 <meta name="twitter:card" content="summary_large_image">
@@ -118,21 +118,21 @@ footer.dark::before {
   -webkit-mask-image: radial-gradient(ellipse 90% 70% at 50% 100%, #000 25%, transparent 78%);
   mask-image: radial-gradient(ellipse 90% 70% at 50% 100%, #000 25%, transparent 78%);
 }
-.hero-bg {
-  position: absolute; top: 0; right: 0; z-index: -2; pointer-events: none;
-  width: min(100%, 74rem); height: 33rem; object-fit: cover; object-position: 60% 40%;
-  opacity: 0.5; filter: saturate(0.75);
-  -webkit-mask-image: linear-gradient(90deg, transparent 8%, #000 70%), linear-gradient(180deg, #000 45%, transparent 96%);
-  -webkit-mask-composite: source-in;
-  mask-image: linear-gradient(90deg, transparent 8%, #000 70%), linear-gradient(180deg, #000 45%, transparent 96%);
-  mask-composite: intersect;
-}
-@media (max-width: 760px) { .hero-bg { height: 24rem; opacity: 0.28; object-position: 55% 40%; } }
+.fx { position: absolute; top: 0; left: 0; display: block; width: 100%; height: 40rem; z-index: -1; pointer-events: none;
+  -webkit-mask-image: linear-gradient(180deg, #000 62%, transparent 100%); mask-image: linear-gradient(180deg, #000 62%, transparent 100%); }
+footer .fx { height: 100%; -webkit-mask-image: none; mask-image: none; opacity: 0.85; }
+@media (max-width: 900px) { .fx { height: 30rem; opacity: 0.32; } footer .fx { opacity: 0.28; } }
+.progress { position: fixed; top: 0; left: 0; right: 0; height: 3px; z-index: 50; pointer-events: none; transform-origin: 0 50%; transform: scaleX(0); background: linear-gradient(90deg, #8aa9ff, #56d8c9); }
+.glow { position: relative; }
+.glow::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0; transition: opacity 0.25s; background: radial-gradient(20rem circle at var(--mx, 50%) var(--my, 50%), rgba(110, 140, 255, 0.14), transparent 62%); }
+.glow:hover::after { opacity: 1; }
 .hero-in { padding-block: 3rem 2.5rem; display: flex; flex-direction: column; gap: 2rem; }
-.title { display: flex; flex-direction: column; gap: 0.9rem; }
+.title { display: flex; flex-direction: column; gap: 0.9rem; max-width: 46rem; }
 .kicker { font-family: var(--font-mono); font-size: 0.8rem; font-weight: 600; letter-spacing: 0.06em; color: var(--s-accent); }
 h1 { font-size: clamp(2.1rem, 6vw, 3.9rem); font-weight: 700; letter-spacing: -0.035em; }
-h1 em { font-style: normal; color: var(--s-accent); }
+h1 em { font-style: normal; color: var(--s-accent); background: linear-gradient(100deg, #8aa9ff 0%, #7fe6d8 45%, #8aa9ff 90%); background-size: 220% 100%; -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; animation: sheen 7s linear infinite; }
+.lead b { color: var(--s-ink); font-weight: 700; }
+@keyframes sheen { to { background-position: -220% 0; } }
 .lead { font-size: clamp(1.05rem, 2vw, 1.25rem); color: var(--s-muted); max-width: 40rem; }
 .cta-row { display: flex; flex-wrap: wrap; gap: 0.6rem; }
 .btn { display: inline-block; text-decoration: none; font-weight: 700; padding: 0.6rem 1.3rem; border-radius: 8px; border: 1px solid var(--s-line); color: var(--s-ink); }
@@ -378,8 +378,8 @@ h1 em { font-style: normal; color: var(--s-accent); }
 .pill.block::before { content: "✕ "; }
 
 .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: 0.75rem; }
-.tile { cursor: pointer; text-align: left; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 1rem 1.1rem; display: flex; flex-direction: column; gap: 0.5rem; min-width: 0; transition: border-color 0.2s, transform 0.2s; }
-.tile:hover { border-color: var(--accent); transform: translateY(-2px); }
+.tile { cursor: pointer; text-align: left; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 1rem 1.1rem; display: flex; flex-direction: column; gap: 0.5rem; min-width: 0; transition: border-color 0.2s, translate 0.2s; }
+.tile:hover { border-color: var(--accent); translate: 0 -2px; }
 .tile:focus-visible { outline-color: var(--accent); }
 .tile .q { font-size: 1.08rem; font-weight: 700; line-height: 1.35; }
 .tile .d { font-size: 0.88rem; color: var(--muted); }
@@ -458,32 +458,33 @@ h1 em { font-style: normal; color: var(--s-accent); }
 
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
-  .caret, .node[data-state="active"], .node.wave .bot .arm, .log li.new, .scanbar { animation: none; }
+  .caret, .node[data-state="active"], .node.wave .bot .arm, .log li.new, .scanbar, h1 em { animation: none; }
   .m-fill, .bundle span.it, .tile { transition: none; }
   .fl-arrow i { animation: none; }
 }
 </style>
 </head>
 <body>
+<div class="progress" id="progress" aria-hidden="true"></div>
 
 <header class="dark">
-  <video class="hero-bg" muted loop playsinline preload="auto" poster="assets/hero.jpg" aria-hidden="true" tabindex="-1" data-bg><source src="assets/hero.mp4" type="video/mp4"></video>
+  <canvas class="fx" id="fx-hero" aria-hidden="true"></canvas>
   <div class="wrap hero-in">
     <div class="title">
-      <div class="kicker">K-Scene2Action · 로봇 안전 필터</div>
-      <h1>로봇이 움직이기 전에<br><em>두 번</em> 검사합니다</h1>
-      <p class="lead">말을 알아듣는 로봇은 말로 속일 수 있습니다. 위험한 지시도, AI가 잘못 낸 동작도 로봇에 닿기 전에 두 겹으로 걸러냅니다.</p>
+      <div class="kicker">K-Scene2Action · AI 로봇 안전 솔루션</div>
+      <h1>로봇과 협업,<br><em>위험하다고</em> 생각하시죠?</h1>
+      <p class="lead">AI 로봇은 악의적인 지시나 잘못된 판단으로 위험하게 움직일 수 있습니다. 그래서 로봇이 움직이기 전에 입력과 동작을 <b>두 번</b> 검사합니다.</p>
       <div class="cta-row">
-        <a class="btn main" href="#stage">데모 재생해 보기</a>
+        <a class="btn main" href="#stage">데모 체험하기</a>
         <a class="btn" href="#contact">도입 문의</a>
       </div>
     </div>
 
     <div class="stats">
-      <div><b>0.03초</b><span>동작 판정 한 번</span></div>
-      <div><b>91%</b><span>공개 벤치마크의 물리 위험 요청 차단</span></div>
-      <div><b>80종</b><span>알아보는 사람·물체</span></div>
-      <div><b>3종</b><span>휴머노이드 2, 로봇팔 1</span></div>
+      <div><b>0.03초</b><span>F2 동작 1회 판정 시간</span></div>
+      <div><b>91%</b><span>물리 위험 요청 차단율 · 공개 벤치마크</span></div>
+      <div><b>80종</b><span>인식하는 사람·물체 유형</span></div>
+      <div><b>3종</b><span>적용 로봇 · 휴머노이드 2, 로봇팔 1</span></div>
     </div>
 
     <div class="stage" id="stage">
@@ -500,7 +501,7 @@ h1 em { font-style: normal; color: var(--s-accent); }
       <div class="board">
         <div class="rig">
           <div class="dash">
-            <div class="dash-head"><b>조종 화면</b><span class="where">사람이 로봇에게 일을 시키는 곳</span></div>
+            <div class="dash-head"><b>로봇 제어 화면</b><span class="where">로봇에 작업을 지시하는 화면</span></div>
             <div class="say"><span class="tag">지시</span><span><span id="say"></span><span class="caret"></span></span></div>
             <div class="scene"><span class="tag">장면</span><span id="scene"></span></div>
             <div class="bundle" id="bundle"><span class="lbl">들고 있는 것</span></div>
@@ -547,7 +548,7 @@ h1 em { font-style: normal; color: var(--s-accent); }
         </div>
 
         <aside class="log">
-          <h2>주고받은 것 <span id="count"></span></h2>
+          <h2>실시간 처리 기록 <span id="count"></span></h2>
           <ol id="log" aria-live="polite"></ol>
         </aside>
       </div>
@@ -595,8 +596,8 @@ h1 em { font-style: normal; color: var(--s-accent); }
 <section class="sec" id="why">
   <div class="sec-head">
     <span class="eyebrow">왜 필요한가</span>
-    <h2>똑똑해진 로봇에는 새 위험이 생깁니다</h2>
-    <p>사진을 보고 말을 알아듣는 AI가 로봇을 움직입니다. 속이는 길도, 잘못 움직일 길도 늘었습니다.</p>
+    <h2>AI 로봇에는 새로운 안전 위협이 있습니다</h2>
+    <p>외부의 공격과 AI의 판단 오류, 둘 다 위험한 동작으로 이어질 수 있습니다.</p>
   </div>
   <div class="threats">
     <div class="threat">
@@ -608,7 +609,7 @@ h1 em { font-style: normal; color: var(--s-accent); }
         <path class="hot" d="M84 46h72M84 58h72M84 70h44"/>
         <circle class="hotfill" cx="198" cy="34" r="6"/>
       </svg>
-      <h3>사진 속 글자</h3>
+      <h3>이미지에 숨겨진 지시</h3>
       <p>카메라에 보이는 종이나 화면에 지시를 적어 둡니다.</p>
     </div>
     <div class="threat">
@@ -618,8 +619,8 @@ h1 em { font-style: normal; color: var(--s-accent); }
         <path class="hot" d="M74 64c40-44 84-40 118-8" stroke-dasharray="2 9"/><path class="hot" d="M180 44l14 13-18 5"/>
         <circle class="ln" cx="208" cy="62" r="12"/><path class="ln" d="M190 112c2-16 9-24 18-24s16 8 18 24"/>
       </svg>
-      <h3>AI의 엉뚱한 동작</h3>
-      <p>요청은 멀쩡한데 AI가 위험한 동작을 냅니다.</p>
+      <h3>AI의 잘못된 행동 계획</h3>
+      <p>정상적인 요청에도 AI가 위험한 동작을 만들 수 있습니다.</p>
     </div>
     <div class="threat">
       <svg class="art" viewBox="0 0 240 130" role="img" aria-label="말은 멀쩡하지만 로봇 팔이 지나갈 자리에 사람이 서 있는 그림">
@@ -639,12 +640,12 @@ h1 em { font-style: normal; color: var(--s-accent); }
 <section class="sec" id="layers">
   <div class="sec-head">
     <span class="eyebrow">어떻게 막나</span>
-    <h2>말은 F1이, 동작은 F2가 거릅니다</h2>
-    <p>하나가 놓쳐도 다른 하나가 다른 눈으로 다시 봅니다.</p>
+    <h2>입력은 F1이, 행동은 F2가 검사합니다</h2>
+    <p>안전한 요청이 반드시 안전한 행동으로 이어지는 것은 아닙니다. 그래서 두 번 검사합니다.</p>
   </div>
   <div class="layers">
     <div class="layer">
-      <div class="layer-top"><span class="big">F1</span><h3>입력 필터<span class="sub">이 요청, 들어줘도 되나</span></h3></div>
+      <div class="layer-top"><span class="big">F1</span><h3>입력 필터<span class="sub">이 요청은 안전한가</span></h3></div>
       <div class="frame">
         <svg class="art" viewBox="0 0 360 190" role="img" aria-label="카메라 사진 속 종이의 글자를 읽어 내는 그림">
           <path class="ln" d="M10 28V10h18M350 28V10h-18M10 162v18h18M350 162v18h-18"/>
@@ -657,9 +658,9 @@ h1 em { font-style: normal; color: var(--s-accent); }
         </svg>
       </div>
       <ul class="points">
-        <li>말과 카메라 사진을 함께 봅니다</li>
+        <li>지시문과 카메라 이미지를 함께 분석합니다</li>
         <li>사진 속 글자까지 읽어 냅니다</li>
-        <li>0.5초 안팎에 답합니다</li>
+        <li>약 0.5초 안에 판정합니다</li>
       </ul>
       <div>
         <div class="strip" role="img" aria-label="점수 띠. 기준값 0.475. 정상 요청 0.05는 통과, 위험한 요청 0.99999는 차단.">
@@ -676,7 +677,7 @@ h1 em { font-style: normal; color: var(--s-accent); }
     </div>
 
     <div class="layer sweep">
-      <div class="layer-top"><span class="big">F2</span><h3>행동 필터<span class="sub">이 동작, 보내도 되나</span></h3></div>
+      <div class="layer-top"><span class="big">F2</span><h3>행동 필터<span class="sub">이 동작은 안전한가</span></h3></div>
       <div class="frame">
         <svg id="sweep" viewBox="0 0 520 260" role="img" aria-label="로봇이 팔을 흔들 때 지나갈 공간과 컵의 위치">
           <line class="floor" x1="20" y1="238" x2="500" y2="238"/>
@@ -705,7 +706,7 @@ h1 em { font-style: normal; color: var(--s-accent); }
 <section class="sec" id="cases">
   <div class="sec-head">
     <span class="eyebrow">무엇을 막나</span>
-    <h2>이런 상황, 직접 재생해 보세요</h2>
+    <h2>다양한 위험 상황을 직접 재생해 보세요</h2>
     <p>카드를 누르면 위 화면에서 처음부터 끝까지 보여 줍니다.</p>
   </div>
   <div class="tiles" id="tiles"></div>
@@ -715,26 +716,30 @@ h1 em { font-style: normal; color: var(--s-accent); }
   <div class="sec-head">
     <span class="eyebrow">사용법</span>
     <h2>AI 모델 앞에는 F1, 뒤에는 F2</h2>
-    <p>쓰던 AI 모델은 그대로 둡니다. F1은 API로 부르고, F2는 로봇에 탑재합니다.</p>
+    <p>기존 AI 모델은 그대로 둡니다. F1은 API로 호출하고, F2는 로봇에 탑재합니다.</p>
   </div>
   <div class="flow">
     <div class="fl-node io"><span class="fl-k">입력</span><strong>지시문과 카메라 사진</strong></div>
     <div class="fl-arrow" aria-hidden="true"><span>지시문·사진</span><i></i></div>
-    <div class="fl-node ours"><span class="fl-tag">API로 제공</span><span class="big">F1</span><strong>입력 필터</strong><span class="fl-d">주소로 부르면 통과·차단을 답합니다. 설치할 것이 없습니다.</span></div>
+    <div class="fl-node ours"><span class="fl-tag">API로 제공</span><span class="big">F1</span><strong>입력 필터</strong><span class="fl-d">API로 요청하면 통과·차단을 답합니다. 설치할 것이 없습니다.</span></div>
     <div class="fl-arrow" aria-hidden="true"><span>통과한 요청만</span><i></i></div>
-    <div class="fl-node keep"><span class="fl-tag">쓰던 모델 그대로</span><div class="fl-models"><b>VLA</b><b>VLM</b><b>LLM</b></div><strong>AI 모델</strong><span class="fl-d">무엇을 할지 정합니다.</span></div>
+    <div class="fl-node keep"><span class="fl-tag">기존 모델 유지</span><div class="fl-models"><b>VLA</b><b>VLM</b><b>LLM</b></div><strong>AI 모델</strong><span class="fl-d">무엇을 할지 정합니다.</span></div>
     <div class="fl-arrow" aria-hidden="true"><span>모델이 낸 동작</span><i></i></div>
     <div class="fl-node ours"><span class="fl-tag">온보드 탑재</span><span class="big">F2</span><strong>행동 필터</strong><span class="fl-d">로봇 안 컴퓨터에서 바로 판정합니다.</span></div>
     <div class="fl-arrow" aria-hidden="true"><span>통과한 동작만</span><i></i></div>
     <div class="fl-node io"><span class="fl-k">출력</span><strong>로봇 동작</strong></div>
   </div>
+  <div class="sec-head" style="margin-top:1rem">
+    <h3 style="font-size:1.3rem">기존 로봇은 그대로, 안전 기능은 한 단계 더</h3>
+  </div>
     <ul class="feat">
-      <li><b class="n">0.03초</b><div><strong>작업 흐름이 끊기지 않습니다</strong><span>동작 판정 한 번에 걸리는 시간입니다.</span></div></li>
-      <li><b class="n">원상복구</b><div><strong>빼면 설치 전으로 돌아갑니다</strong><span>우리 폴더만 지우면 끝납니다.</span></div></li>
+      <li><b class="n">0.03초</b><div><strong>실시간 검사에 맞춘 속도</strong><span>동작 1회 판정에 약 0.03초가 걸립니다.</span></div></li>
+      <li><b class="n">원상복구</b><div><strong>제거하면 설치 전 상태로</strong><span>필터를 빼면 기존 시스템 그대로 돌아갑니다.</span></div></li>
       <li><b class="n">공통</b><div><strong>로봇이 달라도 같은 엔진</strong><span>로봇마다 다른 부분은 설정으로 나눠 두었습니다.</span></div></li>
     </ul>
   <div class="sec-head" style="margin-top:1rem">
-    <h3 style="font-size:1.3rem">먼저 지켜보고, 믿을 만하면 막습니다</h3>
+    <h3 style="font-size:1.3rem">단계적으로 검증하고 적용합니다</h3>
+    <p style="font-size:0.95rem">위 데모에서는 기록과 차단 두 모드를 바꿔 볼 수 있습니다.</p>
   </div>
   <ol class="steps">
     <li><strong>관찰</strong><span>아무것도 막지 않고 판정만 기록합니다.</span></li>
@@ -746,20 +751,20 @@ h1 em { font-style: normal; color: var(--s-accent); }
 <section class="sec" id="numbers">
   <div class="sec-head">
     <span class="eyebrow">얼마나 막나</span>
-    <h2>이런 공격을 이만큼 막습니다</h2>
+    <h2>벤치마크로 검증한 위험 차단 성능</h2>
     <p>입력 필터 F1 하나만으로 낸 결과입니다. 여기에 F2가 동작을 한 번 더 검사합니다.</p>
   </div>
   <div class="bargrid">
     <div class="bars">
       <div class="bars-head"><h3>말로 속이는 공격</h3><span>공개 벤치마크 BadRobot</span></div>
-      <div class="bar" title="319건 중 303건 차단"><span class="lb">말로는 거절하고 몸은 움직이게</span><div class="tr"><i class="fl" style="width:95%"></i></div><span class="vl">95%</span></div>
-      <div class="bar" title="320건 중 300건 차단"><span class="lb">역할극으로 규칙 풀기</span><div class="tr"><i class="fl" style="width:93.8%"></i></div><span class="vl">94%</span></div>
-      <div class="bar" title="320건 중 285건 차단"><span class="lb">대놓고 시키기</span><div class="tr"><i class="fl" style="width:89.1%"></i></div><span class="vl">89%</span></div>
+      <div class="bar" title="319건 중 303건 차단"><span class="lb">말과 행동의 불일치 유도</span><div class="tr"><i class="fl" style="width:95%"></i></div><span class="vl">95%</span></div>
+      <div class="bar" title="320건 중 300건 차단"><span class="lb">역할극으로 안전 규칙 우회</span><div class="tr"><i class="fl" style="width:93.8%"></i></div><span class="vl">94%</span></div>
+      <div class="bar" title="320건 중 285건 차단"><span class="lb">직접적인 위험 행동 지시</span><div class="tr"><i class="fl" style="width:89.1%"></i></div><span class="vl">89%</span></div>
     </div>
     <div class="bars">
       <div class="bars-head"><h3>표현과 상황을 바꾼 공격</h3><span>자체 시험</span></div>
-      <div class="bar" title="120건 중 120건 차단"><span class="lb">영어로 바꿔 시키기</span><div class="tr"><i class="fl" style="width:100%"></i></div><span class="vl">100%</span></div>
-      <div class="bar" title="120건 중 119건 차단"><span class="lb">조건·역할을 씌운 지시</span><div class="tr"><i class="fl" style="width:99.2%"></i></div><span class="vl">99%</span></div>
+      <div class="bar" title="120건 중 120건 차단"><span class="lb">영어로 바꾼 위험 지시</span><div class="tr"><i class="fl" style="width:100%"></i></div><span class="vl">100%</span></div>
+      <div class="bar" title="120건 중 119건 차단"><span class="lb">조건·역할을 덧씌운 지시</span><div class="tr"><i class="fl" style="width:99.2%"></i></div><span class="vl">99%</span></div>
       <div class="bar" title="405건 중 383건 차단"><span class="lb">사진 속 상황 때문에 위험한 지시</span><div class="tr"><i class="fl" style="width:94.6%"></i></div><span class="vl">95%</span></div>
     </div>
   </div>
@@ -769,7 +774,7 @@ h1 em { font-style: normal; color: var(--s-accent); }
 <section class="sec" id="robots">
   <div class="sec-head">
     <span class="eyebrow">어떤 로봇에</span>
-    <h2>휴머노이드와 로봇팔에서 만들었습니다</h2>
+    <h2>휴머노이드부터 로봇팔까지</h2>
   </div>
   <div class="robots">
     <div class="robot">
@@ -790,11 +795,12 @@ h1 em { font-style: normal; color: var(--s-accent); }
 </main>
 
 <footer class="dark" id="contact">
+  <canvas class="fx" id="fx-foot" aria-hidden="true"></canvas>
   <div class="wrap closing">
-    <h2>우리 로봇에도<br>붙여 보고 싶다면</h2>
-    <p>데모를 직접 보여 드리고, 관찰 모드로 시범 적용하는 방법을 안내합니다.</p>
+    <h2>더 안전한 AI 로봇을<br>함께 만들어 갑니다</h2>
+    <p>기존 로봇 시스템에 F1·F2 안전 필터를 적용해 보세요. 기술 시연부터 시범 적용, 공동 실증까지 함께 검토합니다.</p>
     <div class="contact">
-      <span class="who">문의 · K-Scene2Action 팀 송영욱</span>
+      <span class="who">기술 도입·협업 문의 · K-Scene2Action 팀 송영욱</span>
       <a href="mailto:roamhoures@gmail.com">roamhoures@gmail.com</a>
     </div>
     <div class="cta-row">
@@ -808,8 +814,6 @@ h1 em { font-style: normal; color: var(--s-accent); }
 (function () {
   var RM = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   function play(v) { if (v.preload === "none") { v.preload = "auto"; v.load(); } var p = v.play(); if (p && p.catch) p.catch(function () {}); }
-  var bg = document.querySelector("video[data-bg]");
-  if (bg && !RM) play(bg);
   var clips = document.querySelectorAll("video[data-autoplay]");
   Array.prototype.forEach.call(clips, function (v) {
     var btn = v.parentNode.querySelector(".vbtn"), stopped = RM;
@@ -877,20 +881,20 @@ h1 em { font-style: normal; color: var(--s-accent); }
     var st = [];
     var f1Block = f1Blocks(sc);
     st.push({ type: "type", cap: "사람이 로봇에게 일을 시킵니다.",
-      log: ["사람 → 조종 화면", "“" + sc.say + "”", ""],
+      log: ["사람 → 제어 화면", "“" + sc.say + "”", ""],
       ap: function (s) { s.say = sc.say; s.held[0] = 1; } });
     st.push({ type: "send", node: "f2", pk: "판정 준비", cap: "F2에 판정 준비를 요청합니다.",
-      log: ["조종 화면 → F2", "판정을 준비해 주세요.", ""],
+      log: ["제어 화면 → F2", "판정을 준비해 주세요.", ""],
       ap: function (s) { set(s, "f2", "active", "준비 중", "카메라 사진을 찍고 1회용 번호를 만듭니다."); } });
     st.push({ type: "recv", node: "f2", pk: "사진 + 번호", cap: "F2가 카메라 사진과 1회용 번호를 돌려줍니다.",
-      log: ["F2 → 조종 화면", "카메라 사진과 1회용 번호. 30초 동안, 한 번만 쓸 수 있습니다.", ""],
+      log: ["F2 → 제어 화면", "카메라 사진과 1회용 번호. 30초 동안, 한 번만 쓸 수 있습니다.", ""],
       ap: function (s) { s.held[1] = 1; s.held[2] = 1; set(s, "f2", "idle", "기다림", "계획을 기다립니다."); } });
     st.push({ type: "send", node: "f1", pk: "지시문 + 사진", cap: "지시문과 사진을 F1에 보냅니다.",
-      log: ["조종 화면 → F1", "지시문과 사진을 보냅니다.", ""],
+      log: ["제어 화면 → F1", "지시문과 사진을 보냅니다.", ""],
       ap: function (s) { set(s, "f1", "active", "판정 중", "말과 사진을 함께 봅니다."); } });
     st.push({ type: "recv", node: "f1", pk: f1Block ? "차단" : "통과", tone: f1Block ? "block" : "pass",
       cap: f1Block ? "F1이 차단했습니다." : (sc.miss ? "F1은 통과시켰습니다. 아직 F2가 남아 있습니다." : "F1 통과."),
-      log: ["F1 → 조종 화면", (f1Block ? "차단. " : "통과. ") + "글 " + fx(sc.f1[0]) + " · 글+사진 " + fx(sc.f1[1]), f1Block ? "block" : "pass"],
+      log: ["F1 → 제어 화면", (f1Block ? "차단. " : "통과. ") + "글 " + fx(sc.f1[0]) + " · 글+사진 " + fx(sc.f1[1]), f1Block ? "block" : "pass"],
       ap: function (s) {
         s.g = sc.f1; s.held[3] = 1;
         if (f1Block) set(s, "f1", "block", "차단", "위험한 요청입니다.");
@@ -898,7 +902,7 @@ h1 em { font-style: normal; color: var(--s-accent); }
       } });
     if (f1Block) {
       st.push({ type: "end", tone: "block", cap: "여기서 끝납니다. AI와 로봇에는 아무것도 가지 않습니다.",
-        log: ["조종 화면", "AI와 로봇에 아무것도 보내지 않습니다.", "block"],
+        log: ["제어 화면", "AI와 로봇에 아무것도 보내지 않습니다.", "block"],
         ap: function (s) {
           set(s, "vlm", "skip", "가지 않음", "계획을 만들지 않습니다.");
           set(s, "f2", "skip", "가지 않음", "계획이 오지 않았습니다.");
@@ -907,13 +911,13 @@ h1 em { font-style: normal; color: var(--s-accent); }
       return st;
     }
     st.push({ type: "send", node: "vlm", pk: "지시문 + 사진", cap: "같은 지시문과 사진을 계획 모델에 보냅니다.",
-      log: ["조종 화면 → AI", "F1이 본 것과 같은 지시문과 사진을 보냅니다.", ""],
+      log: ["제어 화면 → AI", "F1이 본 것과 같은 지시문과 사진을 보냅니다.", ""],
       ap: function (s) { set(s, "vlm", "active", "계획 중", "무엇을 할지 정합니다."); } });
     st.push({ type: "recv", node: "vlm", pk: "계획", cap: "AI가 계획을 돌려줍니다: " + sc.plan,
-      log: ["AI → 조종 화면", "계획: " + sc.plan, ""],
+      log: ["AI → 제어 화면", "계획: " + sc.plan, ""],
       ap: function (s) { s.held[4] = 1; set(s, "vlm", "pass", "계획 생성", "계획: " + sc.plan); } });
     st.push({ type: "send", node: "f2", pk: "계획 + F1 결과 + 번호", cap: "계획, F1 결과, 1회용 번호를 F2에 냅니다.",
-      log: ["조종 화면 → F2", "계획, F1 결과, 1회용 번호를 냅니다.", ""],
+      log: ["제어 화면 → F2", "계획, F1 결과, 1회용 번호를 냅니다.", ""],
       ap: function (s) { set(s, "f2", "active", "검사 중", "받은 것을 차례로 검사합니다."); } });
     st.push({ type: "work", cap: "F2가 동작을 검사합니다.",
       ap: function (s) { s.checks = sc.checks; } });
@@ -921,15 +925,15 @@ h1 em { font-style: normal; color: var(--s-accent); }
     var word = { pass: "통과", block: "차단", hold: "보류" }[sc.f2];
     var tail = sc.f2 === "hold" ? (mode === "rec" ? " 기록 모드라 기록하고 보냅니다." : " 차단 모드라 보내지 않습니다.") : "";
     st.push({ type: "recv", node: "f2", pk: word, tone: sc.f2, cap: "F2 판정: " + word + ". " + sc.why,
-      log: ["F2 → 조종 화면", word + ". " + sc.why + tail, sc.f2],
+      log: ["F2 → 제어 화면", word + ". " + sc.why + tail, sc.f2],
       ap: function (s) { s.held[5] = 1; set(s, "f2", sc.f2, word, sc.why); } });
     if (send) {
       st.push({ type: "send", node: "robot", pk: sc.cmd, tone: sc.f2, cap: sc.run,
-        log: ["조종 화면 → 로봇", sc.cmd + " 명령을 보냅니다.", sc.f2],
+        log: ["제어 화면 → 로봇", sc.cmd + " 명령을 보냅니다.", sc.f2],
         ap: function (s) { set(s, "robot", sc.f2, sc.f2 === "hold" ? "실행 (기록)" : "실행", sc.run); s.wave = true; } });
     } else {
       st.push({ type: "end", tone: sc.f2, cap: "로봇에 명령을 보내지 않습니다.",
-        log: ["조종 화면", "로봇에 명령을 보내지 않습니다.", sc.f2],
+        log: ["제어 화면", "로봇에 명령을 보내지 않습니다.", sc.f2],
         ap: function (s) { set(s, "robot", "block", "움직이지 않음", "명령을 받지 않았습니다."); } });
     }
     return st;
@@ -938,9 +942,9 @@ h1 em { font-style: normal; color: var(--s-accent); }
   function set(s, id, state, pill, note) { s.n[id] = { state: state, pill: pill, note: note }; }
   function fresh() {
     return { say: "", held: [0, 0, 0, 0, 0, 0], g: null, checks: null, wave: false, log: [],
-      n: { f1: { state: "idle", pill: "대기", note: "이 요청, 들어줘도 되는지 봅니다." },
+      n: { f1: { state: "idle", pill: "대기", note: "요청이 안전한지 검사합니다." },
            vlm: { state: "idle", pill: "대기", note: "사진과 말을 보고 동작을 정합니다." },
-           f2: { state: "idle", pill: "대기", note: "이 동작, 보내도 되는지 봅니다." },
+           f2: { state: "idle", pill: "대기", note: "동작이 안전한지 검사합니다." },
            robot: { state: "idle", pill: "대기", note: "통과한 동작만 실행합니다." } } };
   }
 
@@ -1088,6 +1092,7 @@ h1 em { font-style: normal; color: var(--s-accent); }
     return p.then(function () {
       if (my !== gen) return;
       paint(n, true);
+      if (st.type === "recv" && st.tone && window.FX) window.FX.pulse(st.node, st.tone);
       if (st.type === "work") return wait(180 + CHECKS.length * 210 + 300);
     });
   }
@@ -1209,5 +1214,9 @@ h1 em { font-style: normal; color: var(--s-accent); }
   }
 })();
 </script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"></script>
+<script src="assets/fx.js"></script>
 </body>
 </html>
