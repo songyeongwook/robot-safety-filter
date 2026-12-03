@@ -1,5 +1,5 @@
 // 고정된 3D 화면. 공개된 Unitree G1 모델을 스튜디오 조명 아래 세워 두고, 스크롤 위치에 따라 카메라와 장면을 바꾼다.
-// 구역: hero(지시문 카드를 바라보는 전신) · f1(어깨 너머로 본 지시문 검사) · f2(팔 쪽, 동작 경로 검사) · end(멀리서 전신)
+// 구역: hero(지시문 카드를 바라보는 전신) · f1(옆에서 본 지시문 검사) · f2(팔 동작 잔상과 차단) · end(멀리서 전신)
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 
@@ -61,11 +61,16 @@ const joints = {};
 const qTmp = new THREE.Quaternion();
 function setJoint(name, a) { const j = joints[name]; if (j) j.node.quaternion.copy(j.base).multiply(qTmp.setFromAxisAngle(j.axis, a)); }
 const STAND = { left_shoulder_pitch_joint: 0.2, left_shoulder_roll_joint: 0.2, left_elbow_joint: 1.28, right_shoulder_pitch_joint: 0.2, right_shoulder_roll_joint: -0.2, right_elbow_joint: 1.28 };
-const REACH = { right_shoulder_pitch_joint: -0.62, right_shoulder_roll_joint: -0.12, right_elbow_joint: 0.78 };
+// 오른팔이 사람 쪽으로 뻗어 가는 동작. 시작·중간·끝 세 자세를 지나는 곡선으로 잇는다 (어깨 앞뒤, 어깨 옆, 팔꿈치).
+const ARM = ["right_shoulder_pitch_joint", "right_shoulder_roll_joint", "right_elbow_joint"];
+const ARM_KEYS = [[0.2, -0.2, 1.28], [-0.5, -0.15, 0.8], [-1.22, -0.05, 1.42]];
+function armAt(t, i) { const a = ARM_KEYS[0][i], m = ARM_KEYS[1][i], e = ARM_KEYS[2][i]; return a * 2 * (t - 0.5) * (t - 1) - m * 4 * t * (t - 1) + e * 2 * t * (t - 0.5); }
 // look: 지시문 카드를 바라보는 정도. +면 로봇의 왼쪽, -면 오른쪽으로 몸을 돌린다. 목 관절이 없어서 허리와 몸 전체로 돌린다.
-function pose(reach, look, t) {
-  for (const n in STAND) { const a = STAND[n], b = n in REACH ? REACH[n] : a; setJoint(n, a + (b - a) * reach); }
-  const idle = RM ? 0 : 1;
+// calm: 1이면 숨 쉬듯 흔들리는 움직임을 멈춘다 (잔상과 경로가 어긋나지 않게).
+function pose(reach, look, t, calm = 0) {
+  for (const n in STAND) setJoint(n, STAND[n]);
+  for (let i = 0; i < ARM.length; i++) setJoint(ARM[i], armAt(0.1 * reach, i));
+  const idle = RM ? 0 : 1 - calm;
   holder.rotation.y = BASE_YAW + look * 0.3;
   setJoint("waist_yaw_joint", look * 0.36 + Math.sin(t * 0.45) * 0.03 * idle);
   setJoint("waist_pitch_joint", Math.min(1, Math.abs(look) * 2.5) * 0.11 + Math.sin(t * 0.9) * 0.008 * idle);
@@ -133,9 +138,36 @@ if (document.fonts && document.fonts.load) {
   Promise.all([document.fonts.load(`600 78px "Pretendard Variable"`, all), document.fonts.load(`500 34px "Pretendard Variable"`, all)]).then(refreshCard, refreshCard);
 }
 
-// F2: 예정된 동작 경로, 사람이 선 자리, 막힌 지점
+// F2: 팔이 뻗어 갈 동작을 색 잔상으로 미리 띄우고, 사람이 선 자리에 닿는 순간의 잔상을 붙잡는다.
 const f2 = new THREE.Group(); scene.add(f2);
 let arc = null, arcSegs = 96, stopRing = null, zone = null, zoneRing = null;
+const GHOSTS = 6, ghosts = [], HAND = new THREE.Vector3(0.1, 0, 0);
+function ghostMat(color, dim) {
+  return new THREE.ShaderMaterial({
+    uniforms: { uColor: { value: new THREE.Color(color) }, uOpacity: { value: 0 }, uDim: { value: dim } },
+    vertexShader: "varying vec3 vN; varying vec3 vV; void main() { vec4 mv = modelViewMatrix * vec4(position, 1.0); vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }",
+    fragmentShader: "uniform vec3 uColor; uniform float uOpacity; uniform float uDim; varying vec3 vN; varying vec3 vV; void main() { float rim = pow(1.0 - abs(dot(normalize(vN), normalize(vV))), 1.5); gl_FragColor = vec4(uColor * (0.16 + 0.95 * rim) * uOpacity * uDim, 1.0);\n#include <colorspace_fragment>\n}",
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+  });
+}
+function setGhost(g, t) {
+  for (const n in g.js) { const j = joints[n], i = ARM.indexOf(n); g.js[n].quaternion.copy(j.base).multiply(qTmp.setFromAxisAngle(j.axis, i < 0 ? 0 : armAt(t, i))); }
+}
+function buildGhosts() {
+  const root = joints.right_shoulder_pitch_joint.node, hue = new THREE.Color();
+  for (let i = 0; i < GHOSTS; i++) {
+    const last = i === GHOSTS - 1;
+    const col = last ? C_NO : hue.setHSL(0.45 + 0.42 * (i / (GHOSTS - 2)), 0.95, 0.6).getHex();
+    const mat = ghostMat(col, 1), matNear = ghostMat(col, last ? 0.5 : 0.22), mats = [mat, matNear];
+    const g = root.clone(true), js = {};
+    g.traverse((o) => {
+      if (o.isMesh) { o.material = /shoulder/.test(o.name) ? matNear : mat; o.castShadow = false; o.receiveShadow = false; o.renderOrder = 2; }
+      if (o.userData && o.userData.joint) js[o.userData.joint] = o;
+    });
+    g.visible = false; root.parent.add(g);
+    ghosts.push({ root: g, js, mats, hand: g.getObjectByName("right_wrist_yaw_link"), t: 0 });
+  }
+}
 function fadeTex() {
   const c = document.createElement("canvas"); c.width = 4; c.height = 128;
   const g = c.getContext("2d"), gr = g.createLinearGradient(0, 0, 0, 128);
@@ -143,30 +175,45 @@ function fadeTex() {
   g.fillStyle = gr; g.fillRect(0, 0, 4, 128);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
-function buildF2(hand) {
-  const zc = new THREE.Vector3(hand.x + 0.04, 0, hand.z + 0.54), ZR = 0.24;
-  const curve = new THREE.QuadraticBezierCurve3(hand.clone(), new THREE.Vector3(hand.x - 0.02, hand.y + 0.34, hand.z + 0.3), new THREE.Vector3(zc.x - 0.02, 1.02, zc.z - 0.04));
-  const geo = new THREE.TubeGeometry(curve, arcSegs, 0.0035, 8, false);
+function buildF2() {
+  // 잔상 하나를 자처럼 써서 손이 지나갈 자리를 잰다
+  const probe = ghosts[0], S = 60, pts = [];
+  for (let k = 0; k <= S; k++) { setGhost(probe, k / S); probe.root.updateWorldMatrix(true, true); pts.push(probe.hand.localToWorld(HAND.clone())); }
+  const ZR = 0.24, hit = Math.round(S * 0.8), tc = hit / S, t0 = 0.16;
+  const dir = new THREE.Vector3(pts[hit].x - pts[hit - 8].x, 0, pts[hit].z - pts[hit - 8].z).normalize();
+  const zc = new THREE.Vector3(pts[hit].x + dir.x * ZR, 0, pts[hit].z + dir.z * ZR);
+  ghosts.forEach((g, i) => { g.t = t0 + (tc - t0) * (i / (GHOSTS - 1)); setGhost(g, g.t); });
+  const curve = new THREE.CatmullRomCurve3(pts.slice(4));
+  const geo = new THREE.TubeGeometry(curve, arcSegs, 0.003, 8, false);
   const colors = new Float32Array(geo.attributes.position.count * 3), cOk = new THREE.Color(0xf3f2ee), cNo = new THREE.Color(C_NO);
-  let entry = null;
   for (let i = 0; i <= arcSegs; i++) {
-    const p = curve.getPoint(i / arcSegs), inside = Math.hypot(p.x - zc.x, p.z - zc.z) < ZR;
-    if (inside && !entry) entry = p.clone();
-    const c = inside ? cNo : cOk;
+    const p = curve.getPoint(i / arcSegs), c = Math.hypot(p.x - zc.x, p.z - zc.z) < ZR ? cNo : cOk;
     for (let j = 0; j <= 8; j++) { const k = (i * 9 + j) * 3; colors[k] = c.r; colors[k + 1] = c.g; colors[k + 2] = c.b; }
   }
   geo.setAttribute("color", new THREE.BufferAttribute(colors, 3));
   arc = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0, toneMapped: false }));
   arc.frustumCulled = false; f2.add(arc);
-  stopRing = new THREE.Mesh(new THREE.RingGeometry(0.026, 0.031, 48), new THREE.MeshBasicMaterial({ color: C_NO, transparent: true, opacity: 0, toneMapped: false, depthTest: false, side: THREE.DoubleSide }));
-  stopRing.position.copy(entry || curve.getPoint(0.8)); stopRing.renderOrder = 5; f2.add(stopRing);
+  stopRing = new THREE.Mesh(new THREE.RingGeometry(0.034, 0.039, 48), new THREE.MeshBasicMaterial({ color: C_NO, transparent: true, opacity: 0, toneMapped: false, depthTest: false, side: THREE.DoubleSide }));
+  stopRing.position.copy(pts[hit]); stopRing.renderOrder = 5; f2.add(stopRing);
   zone = new THREE.Mesh(new THREE.CylinderGeometry(ZR, ZR, 1.5, 72, 1, true), new THREE.MeshBasicMaterial({ color: 0xdfe6f2, map: fadeTex(), transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false, toneMapped: false }));
   zone.position.set(zc.x, 0.75, zc.z); f2.add(zone);
   zoneRing = new THREE.Mesh(new THREE.RingGeometry(ZR - 0.004, ZR, 96), new THREE.MeshBasicMaterial({ color: 0xf3f2ee, transparent: true, opacity: 0, toneMapped: false, depthWrite: false, side: THREE.DoubleSide }));
   zoneRing.rotation.x = -Math.PI / 2; zoneRing.position.set(zc.x, 0.004, zc.z); f2.add(zoneRing);
-  anchors.path.copy(curve.getPoint(0.2));
-  anchors.stop.copy(stopRing.position);
+  anchors.path.copy(pts[Math.round(S * 0.3)]);
+  anchors.stop.copy(pts[hit]);
   anchors.human.set(zc.x - ZR * 0.47, 1.36, zc.z - ZR * 0.88);
+}
+// 잔상이 보이는 정도. 0.9초 동안 차례로 켜지고, 마지막 잔상이 붙잡힌 채 잠시 멈췄다가 함께 사라진다.
+const G_CYCLE = 5.6, G_SWEEP = 0.9;
+const clamp01 = (v) => Math.min(1, Math.max(0, v));
+function ghostLevel(i, t) {
+  const last = i === GHOSTS - 1, base = last ? 1.15 : 0.4 + 0.35 * (i / (GHOSTS - 2));
+  if (RM) return base;
+  const u = t % G_CYCLE, born = G_SWEEP * (i / (GHOSTS - 1)), age = u - born;
+  if (age < 0) return 0;
+  const out = 1 - clamp01((u - (G_CYCLE - 0.9)) / 0.7);
+  const flash = last ? 1 + 1.2 * Math.exp(-age * 3.2) : 0.55 + 0.9 * Math.exp(-age * 2.6);
+  return base * flash * clamp01(age / 0.06) * out;
 }
 
 // 구역별 장면 값. az: 정면 기준 방위각, ox·oy: 화면 안에서 로봇을 밀어 둘 비율(오른쪽·위쪽이 +),
@@ -218,7 +265,7 @@ function draw(t, dt) {
   const w = innerWidth, h = innerHeight;
   cam.setViewOffset(w, h, -now.ox * w, now.oy * h, w, h);
 
-  pose(Math.max(0, now.reach) * 0.55, now.look, t);
+  pose(Math.max(0, now.reach), now.look, t, clamp01(now.arc));
   holder.updateMatrixWorld(true);
   if (torso) { headWorld.copy(headLocal); torso.localToWorld(headWorld); anchors.cam.copy(headWorld); anchors.cam.y += 0.04; }
   placeTag("cam", Math.max(0, now.tag) * 1.2 - 0.2);
@@ -242,17 +289,23 @@ function draw(t, dt) {
     cardLight.color.copy(tone); cardLight.intensity = a * fade * (verdict ? 0.5 : 0.3);
   } else cardLight.intensity = 0;
 
-  // F2 경로
+  // F2 경로와 잔상
   if (arc) {
     const p = Math.max(0, now.arc), drawn = Math.min(1, Math.max(0, (p - 0.25) / 0.6));
     f2.visible = p > 0.01;
-    arc.material.opacity = Math.min(1, p * 2);
+    arc.material.opacity = Math.min(1, p * 2) * 0.8;
     arc.geometry.setDrawRange(0, Math.floor(drawn * arcSegs) * 8 * 6);
     zone.material.opacity = p * 0.09; zoneRing.material.opacity = p * 0.6;
-    const hit = Math.min(1, Math.max(0, (p - 0.8) / 0.15));
-    stopRing.material.opacity = hit; stopRing.quaternion.copy(cam.quaternion);
+    const on = clamp01((p - 0.55) / 0.35);
+    let caught = 0;
+    for (let i = 0; i < GHOSTS; i++) {
+      const g = ghosts[i], lv = on * ghostLevel(i, t);
+      g.root.visible = lv > 0.004; g.mats[0].uniforms.uOpacity.value = lv; g.mats[1].uniforms.uOpacity.value = lv;
+      if (i === GHOSTS - 1) caught = clamp01(lv);
+    }
+    stopRing.material.opacity = caught; stopRing.quaternion.copy(cam.quaternion);
     stopRing.scale.setScalar(1 + (RM ? 0 : (Math.sin(t * 3) * 0.5 + 0.5) * 0.35));
-    placeTag("path", Math.min(1, drawn * 2) * p); placeTag("human", p * 1.2 - 0.2); placeTag("stop", hit);
+    placeTag("path", Math.min(1, drawn * 2) * p); placeTag("human", p * 1.2 - 0.2); placeTag("stop", caught);
   }
   renderer.render(scene, cam);
 }
@@ -288,12 +341,8 @@ new GLTFLoader().load("../assets/g1.glb", (gltf) => {
   const top = box.max.y - box.min.y;
   torso = model.getObjectByName("torso_link");
   if (torso) { torso.getWorldPosition(v3b); headLocal.set(v3b.x, top - 0.12, v3b.z + 0.03); torso.worldToLocal(headLocal); }
-  // 팔을 든 자세에서 손 위치를 재서 경로를 만든다
-  pose(0.55, 0, 0); holder.updateMatrixWorld(true);
-  const hand = model.getObjectByName("right_wrist_yaw_link");
-  const hp = hand ? hand.localToWorld(new THREE.Vector3(0.1, 0, 0)) : new THREE.Vector3(-0.2, 0.85, 0.25);
-  buildF2(hp);
-  pose(0, 0, 0);
+  // 잔상용 팔을 만들고, 손이 지나갈 자리를 재서 경로와 사람 자리를 놓는다
+  if (joints.right_shoulder_pitch_joint) { buildGhosts(); buildF2(); }
   ready = true;
   still();
   canvas.classList.add("on"); bootOff();
