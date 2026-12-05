@@ -732,7 +732,7 @@ if ("IntersectionObserver" in window) {
   stages.forEach((s) => io.observe(s));
 }
 
-new GLTFLoader().load("../assets/g1.glb", (gltf) => {
+new GLTFLoader().load("assets/g1.glb", (gltf) => {
   const model = gltf.scene;
   model.traverse((o) => {
     if (o.isMesh) { o.material = o.material.name === "black" ? mDark : mBody; o.castShadow = true; o.receiveShadow = true; }
@@ -754,7 +754,7 @@ new GLTFLoader().load("../assets/g1.glb", (gltf) => {
     setProp(prop.x, narrow ? 0.88 : 1.0);
   }
   buildFlow(flowBot, holder.position.y, top);
-  new GLTFLoader().load("../assets/person.glb", addPeople, undefined, () => {});
+  new GLTFLoader().load("assets/person.glb", addPeople, undefined, () => {});
   ready = true;
   still();
   canvas.classList.add("on"); bootOff();
