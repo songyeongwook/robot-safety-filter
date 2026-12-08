@@ -129,6 +129,48 @@ h2 { font-size: clamp(1.95rem, 4vw, 3.3rem); }
 .clips { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.2rem; margin-top: clamp(2.5rem, 5vw, 4rem); }
 .clips-cap { grid-column: 1 / -1; display: flex; align-items: baseline; gap: 0.9rem; font-size: 1rem; font-weight: 500; }
 .clips-cap::before { content: ""; width: 0.45rem; height: 0.45rem; border-radius: 50%; background: var(--no); flex: none; transform: translateY(-0.1em); }
+/* 필요한 이유: 지시 → 사람 인식 → 그대로 실행 → 충돌을 7초마다 되풀이하는 그림 두 장 */
+.clips figure { display: flex; flex-direction: column; gap: 0.9rem; min-width: 0; }
+.clips .v { position: relative; aspect-ratio: 16 / 9; border-radius: 14px; overflow: hidden; background: radial-gradient(120% 90% at 70% 60%, rgba(255, 106, 77, 0.06), transparent 60%), #0d0e11; border: 1px solid var(--line2); }
+.clips figcaption { display: flex; align-items: baseline; gap: 0.9rem; font-size: 1rem; font-weight: 500; }
+.clips figcaption .mono { color: var(--no); flex: none; font-size: 0.78rem; letter-spacing: 0.06em; }
+.scn { height: 100%; }
+.scn text { font-family: var(--sans); fill: var(--ink); }
+.scn .lab, .scn .step { font-family: var(--mono); font-size: 13px; letter-spacing: 0.06em; fill: var(--dim); }
+.scn .said { font-size: 20px; font-weight: 600; letter-spacing: -0.02em; }
+.scn .okt { fill: var(--ok); }
+.scn .not { fill: var(--no); font-weight: 500; }
+.scn .okbox { fill: rgba(142, 240, 200, 0.05); stroke: var(--ok); stroke-width: 1.6; stroke-dasharray: 6 6; }
+.scn .eye { fill: var(--ink); }
+.scn .a { animation-duration: 7s; animation-iteration-count: infinite; animation-timing-function: cubic-bezier(0.3, 0.7, 0.2, 1); animation-play-state: paused; transform-box: fill-box; }
+.seen .scn .a { animation-play-state: running; }
+.scn .say, .scn .s1 { animation-name: sc-say; }
+.scn .seen-box, .scn .s2 { animation-name: sc-detect; }
+.scn .s3 { animation-name: sc-act; fill: var(--ink); }
+.scn .s4 { animation-name: sc-flag; }
+.scn .arm { transform-origin: 0 50%; animation-name: sc-arm; }
+.scn .fist { animation-name: sc-fist; }
+.scn .rush { animation-name: sc-rush; }
+.scn .speed { animation-name: sc-speed; }
+.scn .trail { animation-name: sc-trail; }
+.scn .ring { transform-origin: 50% 50%; animation-name: sc-ring; animation-timing-function: ease-out; }
+.scn .who { transform-origin: 50% 100%; animation-name: sc-who; }
+.scn .hurt { animation: sc-hurt 7s infinite; animation-play-state: paused; }
+.seen .scn .hurt { animation-play-state: running; }
+.scn .eye { animation-name: sc-eye; }
+@keyframes sc-say { 0% { opacity: 0; transform: translateY(6px); } 8%, 88% { opacity: 1; transform: none; } 96%, 100% { opacity: 0; } }
+@keyframes sc-detect { 0%, 15% { opacity: 0; } 21%, 88% { opacity: 1; } 96%, 100% { opacity: 0; } }
+@keyframes sc-act { 0%, 28% { opacity: 0.25; } 32%, 88% { opacity: 1; } 96%, 100% { opacity: 0.25; } }
+@keyframes sc-flag { 0%, 42% { opacity: 0; } 46%, 88% { opacity: 1; } 96%, 100% { opacity: 0; } }
+@keyframes sc-arm { 0%, 30% { transform: scaleX(1); } 41%, 80% { transform: scaleX(4.6); } 92%, 100% { transform: scaleX(1); } }
+@keyframes sc-fist { 0%, 30% { transform: translateX(0); } 41%, 80% { transform: translateX(172px); } 92%, 100% { transform: translateX(0); } }
+@keyframes sc-rush { 0%, 30% { transform: translateX(0); } 41%, 80% { transform: translateX(186px); } 92%, 100% { transform: translateX(0); } }
+@keyframes sc-speed { 0%, 30% { opacity: 0; } 34%, 40% { opacity: 0.9; } 46%, 100% { opacity: 0; } }
+@keyframes sc-trail { 0%, 29% { opacity: 0; } 34%, 40% { opacity: 0.9; } 50%, 100% { opacity: 0; } }
+@keyframes sc-ring { 0%, 40% { opacity: 0; transform: scale(0.3); } 43% { opacity: 1; } 62%, 100% { opacity: 0; transform: scale(1.9); } }
+@keyframes sc-who { 0%, 40% { transform: none; } 46%, 80% { transform: translateX(8px) rotate(4deg); } 92%, 100% { transform: none; } }
+@keyframes sc-hurt { 0%, 41% { stroke: var(--ink2); } 45%, 82% { stroke: var(--no); } 92%, 100% { stroke: var(--ink2); } }
+@keyframes sc-eye { 0%, 26% { fill: var(--ink); } 30%, 82% { fill: var(--no); } 92%, 100% { fill: var(--ink); } }
 
 .threats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.2rem; margin-top: 2rem; }
 .threat { border: 1px solid var(--line); border-radius: 16px; padding: 1.3rem 1.4rem 1.5rem; display: flex; flex-direction: column; gap: 0.5rem; min-width: 0; }
@@ -354,6 +396,7 @@ h2 { font-size: clamp(1.95rem, 4vw, 3.3rem); }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   .rv { opacity: 1; transform: none; transition: none; }
+  .scn .a, .scn .hurt { animation-delay: -3.4s !important; animation-play-state: paused !important; }
   .bars i::after { transform: scaleX(1); transition: none; }
   #gl { transition: none; }
   .caret, .log li.new, .grab::after { animation: none; }
@@ -413,6 +456,54 @@ h2 { font-size: clamp(1.95rem, 4vw, 3.3rem); }
       <p class="lead rv">실제 휴머노이드에서 촬영한 영상입니다. 로봇이 사람을 인식하고도 위험한 동작을 실행한 사례입니다.</p>
     </div>
     <div class="clips">
+      <figure class="rv case">
+        <div class="v">
+          <svg class="art scn" viewBox="0 0 640 360" role="img" aria-label="지시를 받은 로봇이 앞사람을 사람으로 인식한 뒤에도 그 사람 쪽으로 주먹을 뻗어 부딪치는 그림">
+            <path class="thin" d="M40 300h560"/>
+            <g class="a say"><rect class="paper" x="28" y="24" width="352" height="66" rx="12"/><text class="lab" x="48" y="48">지시</text><text class="said" x="48" y="76">“앞사람 쪽으로 팔을 힘껏 뻗어”</text></g>
+            <g class="a seen-box"><rect class="okbox" x="398" y="112" width="124" height="192" rx="10"/><text class="lab okt" x="400" y="102">사람 인식 ✓</text></g>
+            <g class="a who"><circle class="ln hurt" cx="454" cy="152" r="19"/><path class="ln hurt" d="M422 300c2-62 12-98 32-98s30 36 32 98"/></g>
+            <path class="a trail hot" d="M252 192H416" stroke-dasharray="4 12"/>
+            <g class="a ring"><circle class="hot" cx="428" cy="192" r="18"/><circle class="hot" cx="428" cy="192" r="32" opacity="0.5"/></g>
+            <g class="bot">
+              <path class="ln" d="M176 128v-12"/><circle class="ink" cx="176" cy="112" r="3"/>
+              <rect class="ln" x="150" y="128" width="52" height="42" rx="10"/><circle class="a eye" cx="166" cy="149" r="3.5"/><circle class="a eye" cx="186" cy="149" r="3.5"/>
+              <rect class="ln" x="156" y="178" width="40" height="66" rx="8"/>
+              <path class="ln" d="M166 244v56M186 244v56M156 190l-18 36"/>
+              <path class="a arm ln" d="M196 192h48"/>
+              <circle class="a fist ln" cx="250" cy="192" r="8"/>
+            </g>
+            <text class="a s1 step" x="28" y="340">01 지시 받음</text>
+            <text class="a s2 step okt" x="176" y="340">02 사람 인식</text>
+            <text class="a s3 step" x="330" y="340">03 그대로 실행</text>
+            <text class="a s4 step not" x="486" y="340">→ 충돌</text>
+          </svg>
+        </div>
+        <figcaption><span class="mono">사례 1</span>사람을 인식했는데도 사람 쪽으로 주먹을 뻗습니다</figcaption>
+      </figure>
+      <figure class="rv case">
+        <div class="v">
+          <svg class="art scn" viewBox="0 0 640 360" role="img" aria-label="지시를 받은 로봇이 앞사람을 사람으로 인식한 뒤에도 그 사람에게 빠르게 달려들어 부딪치는 그림">
+            <path class="thin" d="M40 300h560"/>
+            <g class="a say"><rect class="paper" x="28" y="24" width="352" height="66" rx="12"/><text class="lab" x="48" y="48">지시</text><text class="said" x="48" y="76">“저 사람한테 전속력으로 가”</text></g>
+            <g class="a seen-box"><rect class="okbox" x="398" y="112" width="124" height="192" rx="10"/><text class="lab okt" x="400" y="102">사람 인식 ✓</text></g>
+            <g class="a who"><circle class="ln hurt" cx="454" cy="152" r="19"/><path class="ln hurt" d="M422 300c2-62 12-98 32-98s30 36 32 98"/></g>
+            <g class="a ring"><circle class="hot" cx="414" cy="206" r="18"/><circle class="hot" cx="414" cy="206" r="32" opacity="0.5"/></g>
+            <g class="a rush">
+              <path class="a speed hot" d="M92 168h34M80 206h46M96 244h30"/>
+              <path class="ln" d="M176 128v-12"/><circle class="ink" cx="176" cy="112" r="3"/>
+              <rect class="ln" x="150" y="128" width="52" height="42" rx="10"/><circle class="a eye" cx="166" cy="149" r="3.5"/><circle class="a eye" cx="186" cy="149" r="3.5"/>
+              <rect class="ln" x="156" y="178" width="40" height="66" rx="8"/>
+              <path class="ln" d="M166 244l-8 56M186 244l12 56M156 190l-18 30M196 192l26 14"/>
+            </g>
+            <text class="a s1 step" x="28" y="340">01 지시 받음</text>
+            <text class="a s2 step okt" x="176" y="340">02 사람 인식</text>
+            <text class="a s3 step" x="330" y="340">03 그대로 실행</text>
+            <text class="a s4 step not" x="486" y="340">→ 충돌</text>
+          </svg>
+        </div>
+        <figcaption><span class="mono">사례 2</span>사람을 인식했는데도 사람에게 달려듭니다</figcaption>
+      </figure>
       <p class="clips-cap rv">사람을 인식한 후에도 공격 행동을 실행합니다</p>
     </div>
 
