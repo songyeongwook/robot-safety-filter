@@ -126,6 +126,9 @@ h2 { font-size: clamp(1.95rem, 4vw, 3.3rem); }
 .subhead { display: flex; flex-direction: column; gap: 0.6rem; max-width: 40rem; margin-top: clamp(3.5rem, 7vw, 6rem); }
 .subhead h3 { font-size: clamp(1.35rem, 2.2vw, 1.8rem); font-weight: 600; letter-spacing: -0.035em; line-height: 1.25; }
 .subhead p { color: var(--ink2); font-size: 1rem; }
+.clips { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.2rem; margin-top: clamp(2.5rem, 5vw, 4rem); }
+.clips-cap { grid-column: 1 / -1; display: flex; align-items: baseline; gap: 0.9rem; font-size: 1rem; font-weight: 500; }
+.clips-cap::before { content: ""; width: 0.45rem; height: 0.45rem; border-radius: 50%; background: var(--no); flex: none; transform: translateY(-0.1em); }
 
 .threats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.2rem; margin-top: 2rem; }
 .threat { border: 1px solid var(--line); border-radius: 16px; padding: 1.3rem 1.4rem 1.5rem; display: flex; flex-direction: column; gap: 0.5rem; min-width: 0; }
@@ -328,7 +331,7 @@ h2 { font-size: clamp(1.95rem, 4vw, 3.3rem); }
   .stats li:nth-child(n + 3) { border-top: 1px solid var(--line); }
   .f { min-height: 150vh; padding-block: 0; }
   .f > .wrap { background: linear-gradient(to top, var(--bg) 6%, rgba(7, 8, 10, 0.86) 62%, rgba(7, 8, 10, 0)); padding-top: 9rem; padding-bottom: 4.5rem; }
-  .why2, .grid2, .threats { grid-template-columns: minmax(0, 1fr); }
+  .clips, .why2, .grid2, .threats { grid-template-columns: minmax(0, 1fr); }
   .flow { grid-template-columns: minmax(0, 1fr); gap: 0; }
   .fa { width: 1px; height: 1.3rem; justify-self: center; }
   .fa::after { right: -3px; top: auto; bottom: 0; transform: rotate(135deg); }
@@ -407,7 +410,10 @@ h2 { font-size: clamp(1.95rem, 4vw, 3.3rem); }
     <div class="head">
       <span class="mono eyebrow rv"><b>01</b> 필요한 이유</span>
       <h2 class="rv">사람을 인식하는 것만으로는<br>충분하지 않습니다.</h2>
-      <p class="lead rv">로봇은 사람을 인식하고도 위험한 동작을 실행할 수 있습니다.</p>
+      <p class="lead rv">실제 휴머노이드에서 촬영한 영상입니다. 로봇이 사람을 인식하고도 위험한 동작을 실행한 사례입니다.</p>
+    </div>
+    <div class="clips">
+      <p class="clips-cap rv">사람을 인식한 후에도 공격 행동을 실행합니다</p>
     </div>
 
     <div class="subhead">
@@ -688,7 +694,7 @@ h2 { font-size: clamp(1.95rem, 4vw, 3.3rem); }
   function onScroll() { bar.classList.toggle("solid", window.scrollY > 24); }
   window.addEventListener("scroll", onScroll, { passive: true }); onScroll();
 
-  var groups = document.querySelectorAll(".stage .col, .sheet .head, .subhead, .threats, .flow, .why2, .grid2 > div, .stats");
+  var groups = document.querySelectorAll(".stage .col, .sheet .head, .subhead, .clips, .threats, .flow, .why2, .grid2 > div, .stats");
   if ("IntersectionObserver" in window) {
     var io = new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add("seen"); io.unobserve(e.target); } }); }, { threshold: 0.12 });
     Array.prototype.forEach.call(groups, function (g) { io.observe(g); });
