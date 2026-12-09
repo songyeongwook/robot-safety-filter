@@ -342,10 +342,6 @@ h2 { font-size: clamp(1.95rem, 4vw, 3.3rem); }
 .mail a { font-family: var(--mono); font-size: clamp(1rem, 2vw, 1.3rem); letter-spacing: 0; border-bottom: 1px solid var(--line); padding-bottom: 0.15rem; user-select: all; }
 .copy { font-family: var(--mono); font-size: 0.72rem; letter-spacing: 0.08em; color: var(--dim); border: 1px solid var(--line); border-radius: 999px; padding: 0.3rem 0.75rem; transition: color 0.25s, border-color 0.25s; }
 .copy:hover { color: var(--ink); border-color: var(--ink); }
-.foot { border-top: 1px solid var(--line2); background: rgba(7, 8, 10, 0.6); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
-.foot .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.7rem 3rem; padding-top: 1.3rem; padding-bottom: calc(1.5rem + env(safe-area-inset-bottom, 0px)); font-size: 0.78rem; color: var(--dim); line-height: 1.6; }
-.foot p { max-width: 40rem; }
-.foot a { border-bottom: 1px solid var(--line); }
 
 .rv { opacity: 0; transform: translateY(18px); transition: opacity 0.9s var(--ease), transform 0.9s var(--ease); }
 .seen .rv, .rv.seen { opacity: 1; transform: none; }
@@ -388,7 +384,7 @@ h2 { font-size: clamp(1.95rem, 4vw, 3.3rem); }
   .units { gap: 0.6rem; }
   .node + .node::before { display: none; }
   .end > .wrap { align-items: flex-end; background: linear-gradient(to top, var(--bg) 30%, rgba(7, 8, 10, 0.7) 62%, rgba(7, 8, 10, 0) 92%); padding-top: 34vh; }
-  .end .col { padding-block: 0 2.2rem; }
+  .end .col { padding-block: 0 calc(2.2rem + env(safe-area-inset-bottom, 0px)); }
   .rows li { grid-template-columns: minmax(0, 1fr); }
   .block h3 { flex-direction: column; gap: 0.2rem; } .block h3 .mono { text-align: left; }
   .tag3d { font-size: 0.62rem; } .tag3d i { width: 1.2rem; }
@@ -768,12 +764,6 @@ h2 { font-size: clamp(1.95rem, 4vw, 3.3rem); }
       <div class="cta rv"><a class="btn" href="#demo">데모 체험하기 <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></a></div>
     </div>
   </div>
-  <footer class="foot">
-    <div class="wrap">
-      <p>K-Scene2Action 팀 송영욱 · 연구 단계의 솔루션입니다. 수치는 연구용 서버와 공개 벤치마크에서 측정했고, 실제 로봇 실증은 진행 중입니다. 이 필터는 비상 정지 같은 물리적 안전 장치를 대신하지 않습니다.</p>
-      <p>3D 로봇 모델: Unitree G1 © Unitree Robotics · MuJoCo Menagerie 공개본을 가볍게 줄여 사용 · <a href="assets/g1-LICENSE.txt">BSD-3-Clause</a><br>사람 모델: MakeHuman 기본 체형을 자세와 표면을 다듬어 사용 · <a href="assets/person-LICENSE.txt">CC0</a></p>
-    </div>
-  </footer>
 </section>
 
 </main>
